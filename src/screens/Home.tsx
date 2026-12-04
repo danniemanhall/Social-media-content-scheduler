@@ -142,8 +142,9 @@ export function Home({ cal, events, store, email, go, onOpen }: Props) {
 
   function Card({ id, title, action, onAction, children }: { id: CardId; title: string; action?: string; onAction?: () => void; children: React.ReactNode }) {
     return (
-      <section className="snap">
+      <section className="snap" style={{ "--tone": `var(--${CARDS.find((c) => c.id === id)?.tone ?? "sand"})` } as React.CSSProperties}>
         <div className="snap-head">
+          <span className="snap-dot" aria-hidden="true" />
           <h3>{title}</h3>
           <span className="spacer" />
           {editing ? (
@@ -163,10 +164,11 @@ export function Home({ cal, events, store, email, go, onOpen }: Props) {
 
   return (
     <div className="home">
-      <div className="section-head">
+      <div className="hero">
         <div>
-          <h1>{hello}</h1>
-          <div className="hint">Week of {shortDate(ws)} to {shortDate(we)}</div>
+          <div className="hero-date">{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Johannesburg" }).format(new Date())}</div>
+          <h1>{hello}{firstName(email) && `, ${firstName(email)}`}</h1>
+          <div className="hero-sub">Here's how Roopip is doing this week, {shortDate(ws)} to {shortDate(we)}.</div>
         </div>
         <span className="spacer" />
         <button className="btn" onClick={() => setEditing((e) => !e)}>{editing ? "Done" : "Choose what I see"}</button>
@@ -195,6 +197,12 @@ export function Home({ cal, events, store, email, go, onOpen }: Props) {
   );
 }
 
+/** "daniel@…" → "Daniel". Only for a friendly greeting. */
+function firstName(email: string | null): string {
+  const n = (email ?? "").split("@")[0].split(/[._-]/)[0];
+  return n.length > 1 ? n[0].toUpperCase() + n.slice(1) : "";
+}
+
 function Stat({ n, l, warn }: { n: number; l: string; warn?: boolean }) {
   return (
     <div className={`snap-stat${warn ? " warn" : ""}`}>
@@ -204,9 +212,9 @@ function Stat({ n, l, warn }: { n: number; l: string; warn?: boolean }) {
   );
 }
 
-export function ComingSoon({ label, text }: { label: string; text: string }) {
+export function ComingSoon({ label, text, tone }: { label: string; text: string; tone: string }) {
   return (
-    <div className="coming-soon">
+    <div className="coming-soon" style={{ "--tone": `var(--${tone})` } as React.CSSProperties}>
       <h1>{label}</h1>
       <p>{text}</p>
       <p className="muted">This department is planned for a later phase. Nothing here yet.</p>

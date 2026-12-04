@@ -74,7 +74,7 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
         </div>
         <nav>
           {DEPTS.map((d) => (
-            <button key={d.id} aria-current={route.dept === d.id ? "page" : undefined} onClick={() => go({ dept: d.id, tab: d.id === "social" ? tab : "overview" })}>
+            <button key={d.id} style={{ "--tone": `var(--${d.tone})` } as React.CSSProperties} aria-current={route.dept === d.id ? "page" : undefined} onClick={() => go({ dept: d.id, tab: d.id === "social" ? tab : "overview" })}>
               <span className="ico" aria-hidden="true">{d.icon}</span>
               <span>{d.label}</span>
               {d.soon && <span className="soon-dot" title="Coming soon">soon</span>}
@@ -92,7 +92,7 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
       </aside>
       {menuOpen && <div className="sidenav-scrim" onClick={() => setMenuOpen(false)} />}
       <div className="app-main">
-        <header className="app-header">
+        <header className="app-header" style={{ "--tone": `var(--${dept.tone})` } as React.CSSProperties}>
           <button className="menu-btn" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>☰</button>
           <h2 className="dept-title">{dept.label}</h2>
           {route.dept === "social" && (
@@ -119,7 +119,7 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
               {tab === "brand" && <BrandScreen ideas={cal.ideas} lib={lib} />}
             </>
           )}
-          {dept.soon && <ComingSoon label={dept.label} text={dept.soon} />}
+          {dept.soon && <ComingSoon tone={dept.tone} label={dept.label} text={dept.soon} />}
         </main>
       </div>
       {openSlot &&
