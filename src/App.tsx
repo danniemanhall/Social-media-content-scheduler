@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SlotDrawer } from "./components/SlotDrawer";
 import { openStore, whoAmI, type Store } from "./lib/store";
 import { useCalendar } from "./lib/useCalendar";
@@ -13,21 +13,8 @@ import { useEvents } from "./lib/useEvents";
 import { PostFlow } from "./components/flow/PostFlow";
 import { HandPostReminders } from "./components/HandPostReminders";
 import type { Slot } from "./lib/types";
-
-type Tab = "overview" | "year" | "calendar" | "brief" | "media" | "brand";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "year", label: "Year ahead" },
-  { id: "calendar", label: "Calendar" },
-  { id: "brief", label: "Creator brief" },
-  { id: "media", label: "Media" },
-  { id: "brand", label: "Brand & ideas" },
-];
-
-function initialTab(): Tab {
-  const h = location.hash.slice(1) as Tab;
-  return TABS.some((t) => t.id === h) ? h : "overview";
-}
+import { Home, ComingSoon } from "./screens/Home";
+import { DEPTS, parseRoute, routeHash, SOCIAL_TABS, type Route, type SocialTab } from "./lib/dashboard";
 
 export default function App() {
   const [store, setStore] = useState<Store | null>(null);
@@ -44,7 +31,15 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
   const cal = useCalendar(store);
   const lib = useMediaLibrary(store);
   const ev = useEvents(store);
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
+  const tab = route.tab;
+  const setTab = (t: SocialTab) => setRoute({ dept: "social", tab: t });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const go = (r: Route) => {
+    setRoute(r);
+    setMenuOpen(false);
+    window.scrollTo(0, 0);
+  };
   const [openId, setOpenId] = useState<string | null>(null);
   // Posts open in the guided steps; ones made before the steps open with every field on one page.
   const [details, setDetails] = useState(false);
@@ -55,49 +50,84 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
   const openSlot = openId ? cal.byId[openId] : undefined;
   const close = () => setOpenId(null);
 
+  const firstRoute = useRef(true);
   useEffect(() => {
-    history.replaceState(null, "", `#${tab}`);
-  }, [tab]);
+    const h = routeHash(route);
+    // The first visit tidies the address (old #calendar links become #social/calendar) without adding a Back step.
+    if (firstRoute.current) history.replaceState(null, "", h);
+    else if (location.hash !== h) history.pushState(null, "", h);
+    firstRoute.current = false;
+  }, [route]);
+  useEffect(() => {
+    const onPop = () => setRoute(parseRoute(location.hash));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const dept = DEPTS.find((d) => d.id === route.dept)!;
 
   return (
-    <>
-      <header className="app-header">
+    <div className="app">
+      <aside className={`sidenav${menuOpen ? " open" : ""}`} aria-label="Departments">
         <div className="brand">
           <img className="logo" src="/roopip-logo.png" alt="Roopip" width="140" height="31" />
-          <span className="sub">Content calendar</span>
+          <span className="sub">Business dashboard</span>
         </div>
-        <nav className="tabs">
-          {TABS.map((t) => (
-            <button key={t.id} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
-              {t.label}
+        <nav>
+          {DEPTS.map((d) => (
+            <button key={d.id} aria-current={route.dept === d.id ? "page" : undefined} onClick={() => go({ dept: d.id, tab: d.id === "social" ? tab : "overview" })}>
+              <span className="ico" aria-hidden="true">{d.icon}</span>
+              <span>{d.label}</span>
+              {d.soon && <span className="soon-dot" title="Coming soon">soon</span>}
             </button>
           ))}
         </nav>
-        <div className="header-right">
+        <div className="sidenav-foot">
           {store.mode === "device" ? (
             <span className="pill warn" title="The shared database isn't connected, so changes are saved in this browser only.">Saved on this device only</span>
           ) : (
-            <span className="pill">Shared calendar</span>
+            <span className="pill">Shared</span>
           )}
-          {email && <span>{email}</span>}
+          {email && <span className="who">{email}</span>}
         </div>
-      </header>
-      <main>
-        {cal.error && <div className="banner error">{cal.error}</div>}
-        <HandPostReminders slots={cal.slots} onOpen={open} />
-        {tab === "overview" && <Overview cal={cal} events={ev.visible} onOpen={open} onYear={() => setTab("year")} />}
-        {tab === "year" && <YearScreen cal={cal} ev={ev} store={store} onOpen={open} />}
-        {tab === "calendar" && <CalendarScreen cal={cal} ev={ev} onOpen={open} />}
-        {tab === "brief" && <BriefScreen cal={cal} store={store} />}
-        {tab === "media" && <MediaLibrary lib={lib} />}
-        {tab === "brand" && <BrandScreen ideas={cal.ideas} lib={lib} />}
-      </main>
+      </aside>
+      {menuOpen && <div className="sidenav-scrim" onClick={() => setMenuOpen(false)} />}
+      <div className="app-main">
+        <header className="app-header">
+          <button className="menu-btn" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>☰</button>
+          <h2 className="dept-title">{dept.label}</h2>
+          {route.dept === "social" && (
+            <nav className="tabs">
+              {SOCIAL_TABS.map((t) => (
+                <button key={t.id} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+                  {t.label}
+                </button>
+              ))}
+            </nav>
+          )}
+        </header>
+        <main>
+          {cal.error && <div className="banner error">{cal.error}</div>}
+          <HandPostReminders slots={cal.slots} onOpen={open} />
+          {route.dept === "home" && <Home cal={cal} events={ev.visible} store={store} email={email} go={go} onOpen={open} />}
+          {route.dept === "social" && (
+            <>
+              {tab === "overview" && <Overview cal={cal} events={ev.visible} onOpen={open} onYear={() => setTab("year")} />}
+              {tab === "year" && <YearScreen cal={cal} ev={ev} store={store} onOpen={open} />}
+              {tab === "calendar" && <CalendarScreen cal={cal} ev={ev} onOpen={open} />}
+              {tab === "brief" && <BriefScreen cal={cal} store={store} />}
+              {tab === "media" && <MediaLibrary lib={lib} />}
+              {tab === "brand" && <BrandScreen ideas={cal.ideas} lib={lib} />}
+            </>
+          )}
+          {dept.soon && <ComingSoon label={dept.label} text={dept.soon} />}
+        </main>
+      </div>
       {openSlot &&
         (details ? (
           <SlotDrawer slot={openSlot} cal={cal} lib={lib} events={ev.visible} onClose={close} onGuided={() => setDetails(false)} />
         ) : (
           <PostFlow slot={openSlot} cal={cal} lib={lib} events={ev.visible} onClose={close} onDetails={() => setDetails(true)} />
         ))}
-    </>
+    </div>
   );
 }

@@ -1,0 +1,215 @@
+import { useEffect, useMemo, useState } from "react";
+import { addDays, dayName, shortDate, todayISO, weekStart } from "../lib/dates";
+import { FORMAT_LABEL, STATUS_LABEL } from "../lib/brand";
+import { KIND_LABEL, lastDay, occurrences, type BrandEvent } from "../lib/events";
+import { CARDS, cleanCards, dashboardKey, DEFAULT_CARDS, rhythmForWeek, type CardId, type Route } from "../lib/dashboard";
+import type { Calendar } from "../lib/useCalendar";
+import type { Store } from "../lib/store";
+import type { Slot } from "../lib/types";
+
+interface Props {
+  cal: Calendar;
+  events: BrandEvent[];
+  store: Store;
+  email: string | null;
+  go: (r: Route) => void;
+  onOpen: (s: Slot) => void;
+}
+
+/** The landing page: one snapshot card per department, chosen and ordered by each person. */
+export function Home({ cal, events, store, email, go, onOpen }: Props) {
+  const today = todayISO();
+  const ws = weekStart(today);
+  const we = addDays(ws, 6);
+  const key = dashboardKey(email);
+  const [cards, setCards] = useState<CardId[] | null>(null);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    store
+      .getSetting<CardId[]>(key)
+      .then((v) => live && setCards(v ? cleanCards(v) : DEFAULT_CARDS))
+      .catch(() => live && setCards(DEFAULT_CARDS));
+    return () => {
+      live = false;
+    };
+  }, [store, key]);
+
+  useEffect(() => {
+    void cal.ensureRange(ws, addDays(ws, 13));
+  }, [ws, cal.ensureRange]);
+
+  const save = (next: CardId[]) => {
+    setCards(next);
+    void store.setSetting(key, next).catch(() => undefined);
+  };
+  const toggle = (id: CardId) => cards && save(cards.includes(id) ? cards.filter((c) => c !== id) : [...cards, id]);
+  const move = (id: CardId, by: number) => {
+    if (!cards) return;
+    const i = cards.indexOf(id);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= cards.length) return;
+    const next = [...cards];
+    [next[i], next[j]] = [next[j], next[i]];
+    save(next);
+  };
+
+  const week = useMemo(() => cal.slots.filter((s) => s.date >= ws && s.date <= we).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), [cal.slots, ws, we]);
+  const soon = addDays(today, 3);
+  const stats = {
+    needMedia: cal.slots.filter((s) => s.date >= today && s.date <= soon && s.status === "idea").length,
+    review: cal.slots.filter((s) => s.date >= today && s.status === "review").length,
+    ready: week.filter((s) => s.status === "approved" || s.status === "scheduled").length,
+    posted: week.filter((s) => s.status === "posted").length,
+  };
+  const comingUp = useMemo(() => occurrences(events, today, addDays(today, 45)).filter((e) => lastDay(e) >= today).slice(0, 5), [events, today]);
+  const rhythm = useMemo(() => rhythmForWeek(ws), [ws]);
+
+  const hour = Number(new Intl.DateTimeFormat("en-ZA", { hour: "numeric", hour12: false, timeZone: "Africa/Johannesburg" }).format(new Date()));
+  const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
+  const social = (tab: Route["tab"]) => () => go({ dept: "social", tab });
+
+  const render = (id: CardId) => {
+    switch (id) {
+      case "social-stats":
+        return (
+          <Card id={id} title="Social media" action="Open" onAction={social("overview")}>
+            <div className="snap-stats">
+              <Stat n={stats.needMedia} l="need photos or video in the next 3 days" warn={stats.needMedia > 0} />
+              <Stat n={stats.review} l="waiting for approval" />
+              <Stat n={stats.ready} l="approved this week" />
+              <Stat n={stats.posted} l="posted this week" />
+            </div>
+          </Card>
+        );
+      case "social-week":
+        return (
+          <Card id={id} title="This week's posts" action="Calendar" onAction={social("calendar")}>
+            {week.length === 0 ? (
+              <p className="muted">Nothing planned this week yet.</p>
+            ) : (
+              <ul className="snap-list">
+                {week.map((s) => (
+                  <li key={s.id}>
+                    <button className="linkish" onClick={() => onOpen(s)}>
+                      <span className="when">{dayName(s.date).slice(0, 3)} {s.time}</span>
+                      <span className="what">{s.title || "Open slot"}</span>
+                      <span className={`pill tiny st-${s.status}`}>{FORMAT_LABEL[s.format]} · {STATUS_LABEL[s.status]}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        );
+      case "coming-up":
+        return (
+          <Card id={id} title="Campaigns and sales coming up" action="Year ahead" onAction={social("year")}>
+            {comingUp.length === 0 ? (
+              <p className="muted">Nothing in the next 45 days.</p>
+            ) : (
+              <ul className="snap-list">
+                {comingUp.map((e) => (
+                  <li key={e.id + e.start}>
+                    <span className={`ym-swatch ev-${e.kind}`} />
+                    <span className="what"><b>{e.title}</b> · {KIND_LABEL[e.kind]}</span>
+                    <span className="when">{shortDate(e.start)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        );
+      case "rhythm":
+        return (
+          <Card id={id} title="This week's rhythm" action="Planner" onAction={() => go({ dept: "planner", tab: "overview" })}>
+            <ul className="snap-list">
+              {rhythm.map((r) => (
+                <li key={r.date + r.title} className={r.date < today ? "past" : r.date === today ? "today" : undefined}>
+                  <span className="when">{dayName(r.date).slice(0, 3)} {shortDate(r.date)}</span>
+                  <span className="what"><b>{r.title}</b>{r.note && <span className="muted"> · {r.note}</span>}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        );
+      default:
+        return null;
+    }
+  };
+
+  function Card({ id, title, action, onAction, children }: { id: CardId; title: string; action?: string; onAction?: () => void; children: React.ReactNode }) {
+    return (
+      <section className="snap">
+        <div className="snap-head">
+          <h3>{title}</h3>
+          <span className="spacer" />
+          {editing ? (
+            <>
+              <button className="btn small" aria-label="Move earlier" onClick={() => move(id, -1)}>↑</button>
+              <button className="btn small" aria-label="Move later" onClick={() => move(id, 1)}>↓</button>
+              <button className="btn small" onClick={() => toggle(id)}>Hide</button>
+            </>
+          ) : (
+            action && onAction && <button className="btn small" onClick={onAction}>{action} →</button>
+          )}
+        </div>
+        {children}
+      </section>
+    );
+  }
+
+  return (
+    <div className="home">
+      <div className="section-head">
+        <div>
+          <h1>{hello}</h1>
+          <div className="hint">Week of {shortDate(ws)} to {shortDate(we)}</div>
+        </div>
+        <span className="spacer" />
+        <button className="btn" onClick={() => setEditing((e) => !e)}>{editing ? "Done" : "Choose what I see"}</button>
+      </div>
+
+      {editing && cards && (
+        <div className="snap-picker">
+          {CARDS.map((c) => (
+            <label key={c.id} className={c.soon ? "soon" : undefined}>
+              <input type="checkbox" disabled={c.soon} checked={cards.includes(c.id)} onChange={() => toggle(c.id)} />
+              {c.label}
+              {c.soon && <span className="muted"> (coming soon)</span>}
+            </label>
+          ))}
+        </div>
+      )}
+
+      {!cards ? (
+        <p className="muted">Loading…</p>
+      ) : cards.length === 0 ? (
+        <p className="muted">No cards chosen. Use "Choose what I see" to add some.</p>
+      ) : (
+        <div className="snap-grid">{cards.map((c) => <div key={c}>{render(c)}</div>)}</div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ n, l, warn }: { n: number; l: string; warn?: boolean }) {
+  return (
+    <div className={`snap-stat${warn ? " warn" : ""}`}>
+      <div className="n">{n}</div>
+      <div className="l">{l}</div>
+    </div>
+  );
+}
+
+export function ComingSoon({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="coming-soon">
+      <h1>{label}</h1>
+      <p>{text}</p>
+      <p className="muted">This department is planned for a later phase. Nothing here yet.</p>
+    </div>
+  );
+}
