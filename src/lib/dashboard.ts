@@ -4,12 +4,13 @@ import { addDays } from "./dates";
 export type Dept = "home" | "social" | "planner" | "sales" | "clients";
 export type SocialTab = "overview" | "year" | "calendar" | "brief" | "media" | "brand";
 
-export const DEPTS: { id: Dept; label: string; icon: string; soon?: string }[] = [
-  { id: "home", label: "Dashboard", icon: "◫" },
-  { id: "social", label: "Social media", icon: "◎" },
-  { id: "planner", label: "Braindump & planner", icon: "✎", soon: "To-dos, priorities and a calendar for what to do when, with optional Google Calendar sync. What you plan here will also feed the post ideas." },
-  { id: "sales", label: "Sales", icon: "↗", soon: "Your monthly target (R50k cash-flow goal) and progress, by channel: Takealot, Amazon, website, outlets and payments." },
-  { id: "clients", label: "Clients & invoices", icon: "☰", soon: "Resellers, wholesale and consignment clients, their orders, consignment sold-through, invoices, product reports and follow-up reminders." },
+/** Each department wears one brand colour (CSS variable) on its menu badge and home cards. */
+export const DEPTS: { id: Dept; label: string; icon: string; tone: string; soon?: string }[] = [
+  { id: "home", label: "Dashboard", icon: "◫", tone: "espresso" },
+  { id: "social", label: "Social media", icon: "◎", tone: "caramel" },
+  { id: "planner", label: "Braindump & planner", icon: "✎", tone: "olive", soon: "To-dos, priorities and a calendar for what to do when, with optional Google Calendar sync. What you plan here will also feed the post ideas." },
+  { id: "sales", label: "Sales", icon: "↗", tone: "sand", soon: "Your monthly target (R50k cash-flow goal) and progress, by channel: Takealot, Amazon, website, outlets and payments." },
+  { id: "clients", label: "Clients & invoices", icon: "☰", tone: "beige", soon: "Resellers, wholesale and consignment clients, their orders, consignment sold-through, invoices, product reports and follow-up reminders." },
 ];
 
 export const SOCIAL_TABS: { id: SocialTab; label: string }[] = [
@@ -42,13 +43,13 @@ export function routeHash(r: Route): string {
 
 /** Snapshot cards the home page can show. Each person picks theirs. */
 export type CardId = "social-stats" | "social-week" | "coming-up" | "rhythm" | "sales-target" | "follow-ups";
-export const CARDS: { id: CardId; label: string; soon?: boolean }[] = [
-  { id: "social-stats", label: "Social media at a glance" },
-  { id: "social-week", label: "This week's posts" },
-  { id: "coming-up", label: "Campaigns and sales coming up" },
-  { id: "rhythm", label: "This week's rhythm" },
-  { id: "sales-target", label: "Sales target", soon: true },
-  { id: "follow-ups", label: "Client follow-ups", soon: true },
+export const CARDS: { id: CardId; label: string; tone: string; soon?: boolean }[] = [
+  { id: "social-stats", label: "Social media at a glance", tone: "caramel" },
+  { id: "social-week", label: "This week's posts", tone: "caramel" },
+  { id: "coming-up", label: "Campaigns and sales coming up", tone: "beige" },
+  { id: "rhythm", label: "This week's rhythm", tone: "olive" },
+  { id: "sales-target", label: "Sales target", tone: "sand", soon: true },
+  { id: "follow-ups", label: "Client follow-ups", tone: "beige", soon: true },
 ];
 export const DEFAULT_CARDS: CardId[] = ["social-stats", "rhythm", "social-week", "coming-up"];
 
