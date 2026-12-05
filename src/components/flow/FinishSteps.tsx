@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { suggestTime } from "../../lib/bestTime";
 import { isVideo } from "../../lib/reel";
 import type { Progress } from "../../lib/render";
-import { captionOptions, ctaOptions, hashtagOptions, HASHTAG_LIMIT, moodsFor, pixabayUrl, rankTracks } from "../../lib/postSuggest";
+import { captionOptions, ctaOptions, hashtagOptions, HASHTAG_LIMIT, moodsFor, nextClaudeRun, pixabayUrl, rankTracks } from "../../lib/postSuggest";
 import type { Track } from "../../lib/drive";
 import { creditFromName, creditOf, downloadFreeTrack, fileNameOf, lengthOf, licenseLabel, searchFreeMusic, type FreeTrack } from "../../lib/freeMusic";
 import type { MediaRef } from "../../lib/types";
@@ -265,7 +265,7 @@ function Options({ options, value, onPick, name }: { options: string[]; value: s
 
 export function WordsStep({ slot, cal, save, next }: StepProps) {
   const idea = cal.ideas.find((i) => i.id === slot.ideaId);
-  const captions = useMemo(() => captionOptions(slot, idea?.caption), [slot.pillar, slot.title, idea?.caption, slot.captionOptions?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const captions = useMemo(() => captionOptions(slot, idea?.caption, cal.ideas), [slot.pillar, slot.title, slot.prompt, slot.product, idea?.caption, slot.captionOptions?.join(), cal.ideas.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const ctas = useMemo(() => ctaOptions(slot, idea?.cta), [slot.pillar, slot.format, idea?.cta]); // eslint-disable-line react-hooks/exhaustive-deps
   const tags = useMemo(() => [...new Set([...slot.hashtags, ...hashtagOptions({ ...slot, hashtags: idea?.hashtags ?? slot.hashtags })])], [slot.ideaId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [extraTag, setExtraTag] = useState("");
@@ -284,18 +284,29 @@ export function WordsStep({ slot, cal, save, next }: StepProps) {
   return (
     <div className="flow-card">
       <h3>Caption</h3>
-      <p className="hint">Pick one, then edit it so it sounds like you.</p>
+      <p className="hint">Built from your idea in the Roopip voice. Pick one, then edit it so it sounds like you.</p>
       <Options name="Caption options" options={captions} value={slot.caption} onPick={(caption) => save({ caption })} />
       <textarea className="big" value={slot.caption} onChange={(e) => save({ caption: e.target.value })} aria-label="Caption" />
       <div className={`counter ${full.length > CAPTION_LIMIT ? "over" : ""}`}>{full.length} / {CAPTION_LIMIT} with call to action and hashtags</div>
-      <button
-        type="button"
-        className="linkish"
-        disabled={slot.askClaude}
-        onClick={() => save({ askClaude: true, notes: "Write 3 caption options in our voice for this post (captionOptions)." })}
-      >
-        {slot.askClaude ? "Claude will write caption options on its next run (about 7 AM, 12 PM or 8 PM)." : "Ask Claude to write 3 more in our voice"}
-      </button>
+      {slot.askClaude ? (
+        <p className="hint ask-note">
+          ✓ Asked. Claude will read your idea and write 3 captions in the Roopip voice, {nextClaudeRun()}. They'll appear at the top of this list.
+          Pick one of these for now and keep going; you can swap it before the post goes out.
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="linkish"
+          onClick={() =>
+            save({
+              askClaude: true,
+              notes: `Write 3 caption options in our voice for this post (captionOptions), based on its idea: ${[slot.title, slot.prompt].filter(Boolean).join(". ")}`,
+            })
+          }
+        >
+          Want captions written from scratch? Ask Claude to write 3 in our voice
+        </button>
+      )}
 
       <h3 style={{ marginTop: 20 }}>Call to action</h3>
       <Options name="Call to action options" options={ctas} value={slot.cta} onPick={(cta) => save({ cta })} />

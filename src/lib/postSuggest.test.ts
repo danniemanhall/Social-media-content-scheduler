@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyIdea, captionOptions, ctaOptions, hashtagOptions, HASHTAG_LIMIT, moodsFor, rankIdeas, rankTracks } from "./postSuggest";
+import { applyIdea, captionOptions, ctaOptions, hashtagOptions, HASHTAG_LIMIT, ideaLine, isPlaceholderTitle, moodsFor, nextClaudeRun, rankIdeas, rankTracks } from "./postSuggest";
 import { openSlot, slotFromIdea } from "./planner";
 import { IDEAS } from "./ideas";
 
@@ -48,6 +48,27 @@ describe("words", () => {
     expect(caps.length).toBeGreaterThanOrEqual(3);
     expect(new Set(caps).size).toBe(caps.length);
     expect(ctaOptions(slot)[0]).toBe(idea.cta);
+  });
+
+  it("writes captions from the person's own idea, never from a day-and-format heading", () => {
+    const own = { ...openSlot("2026-12-08", "17:00", "reel", "r1"), title: "Tuesday - 8 Dec Reel", prompt: "Show the new placemats on a summer table, ready for festive lunch", product: "Placemats" as const };
+    const caps = captionOptions(own, undefined, IDEAS);
+    expect(caps.length).toBeGreaterThanOrEqual(3);
+    expect(caps.some((c) => c.includes("Tuesday"))).toBe(false);
+    expect(caps[0].startsWith("The new placemats on a summer table, ready for festive lunch.")).toBe(true);
+    expect(caps.some((c) => /placemat|table/i.test(c) && !c.startsWith("The new"))).toBe(true);
+    expect(new Set(caps).size).toBe(caps.length);
+  });
+
+  it("knows a placeholder heading and tidies an idea into a caption line", () => {
+    expect(isPlaceholderTitle("Tuesday - 8 Dec Reel")).toBe(true);
+    expect(isPlaceholderTitle("Festive table, slow lunch")).toBe(false);
+    expect(ideaLine("film a reel of Milla dyeing rope in the sun")).toBe("Milla dyeing rope in the sun.");
+  });
+
+  it("says when Claude's next run is, in South African time", () => {
+    expect(nextClaudeRun(new Date("2026-12-05T08:00:00Z"))).toBe("today at about 12:37");
+    expect(nextClaudeRun(new Date("2026-12-05T19:00:00Z"))).toBe("tomorrow at about 7:37");
   });
 
   it("suggests hashtags led by #roopip, with no repeats", () => {
