@@ -8,7 +8,7 @@ import { useThumbUrl } from "./Thumb";
  * ready for approval or further along. One still without media shows as a labelled blank cell, so it's never missing.
  */
 export function onGrid(s: Slot) {
-  return s.format !== "story" && ["review", "approved", "scheduled", "posted"].includes(s.status) && (s.media.length > 0 || s.status !== "posted");
+  return s.format !== "story" && ["review", "approved", "scheduled", "posted"].includes(s.status) && (s.media.length > 0 || !!s.cover || s.status !== "posted");
 }
 
 /**
@@ -36,7 +36,8 @@ export function GridPreview({ slots, highlight, onOpen, cells = 12 }: { slots: S
 }
 
 function GridCell({ slot: s, on, onOpen }: { slot: Slot; on: boolean; onOpen?: (s: Slot) => void }) {
-  const thumb = useThumbUrl(s.media.find((m) => m.thumbnail) ?? s.media[0]);
+  // A reel shows its chosen cover on the profile grid.
+  const thumb = useThumbUrl(s.cover ?? s.media.find((m) => m.thumbnail) ?? s.media[0]);
   const label =
     s.status === "posted" ? "Posted" : `${s.status === "scheduled" ? "Goes out" : s.status === "approved" ? "Approved for" : "For approval"} ${shortDate(s.date)}`;
   return (

@@ -102,7 +102,7 @@ export async function processSlot(slot: Slot, cfg: MetaConfig, fetcher: Fetch): 
         } else if (slot.format === "story") {
           created = await one(files[0], { media_type: "STORIES" });
         } else if (slot.format === "reel" || files[0].type === "video") {
-          created = await one(files[0], { media_type: "REELS", caption, share_to_feed: "true" });
+          created = await one(files[0], { media_type: "REELS", caption, share_to_feed: "true", cover_url: pub.cover?.url });
         } else {
           created = await one(files[0], { caption });
         }

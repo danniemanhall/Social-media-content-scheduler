@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gridOrder } from "../GridPreview";
 import { dueByHand } from "../HandPostReminders";
 import { stepsFor } from "./PostFlow";
+import { coverCandidates } from "./CoverStep";
 import { framesOf } from "./InstagramPreview";
 import { openSlot } from "../../lib/planner";
 import type { Slot } from "../../lib/types";
@@ -27,6 +28,15 @@ describe("grid preview", () => {
     ];
     expect(gridOrder(slots).map((x) => x.id)).toEqual(["nomedia", "review", "later", "reel", "old"]);
     expect(gridOrder(slots, "draft").map((x) => x.id)).toEqual(["nomedia", "review", "later", "draft", "reel", "old"]);
+  });
+});
+
+describe("reel cover", () => {
+  it("adds a cover step for reels only, and the grid shows the cover", () => {
+    expect(stepsFor(s("r", "2026-12-08", "12:00", "reel", "review"))).toContain("cover");
+    expect(stepsFor(s("p", "2026-12-08", "12:00", "post", "review"))).not.toContain("cover");
+    const cover = photo("cover");
+    expect(coverCandidates([photo("a"), cover], [cover, photo("b")]).map((m) => m.id)).toEqual(["a", "cover", "b"]);
   });
 });
 

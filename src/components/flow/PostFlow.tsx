@@ -12,6 +12,7 @@ import type { FlowStep, Idea, Slot } from "../../lib/types";
 import { CanvaBrowser } from "./CanvaBrowser";
 import { BrollStep, MediaStep } from "./MediaStep";
 import { MusicStep, PreviewStep, TimeStep, WordsStep } from "./FinishSteps";
+import { CoverStep } from "./CoverStep";
 
 export const kindLabel = (s: Pick<Slot, "format">) => (s.format === "post" || s.format === "carousel" ? "grid post" : FORMAT_LABEL[s.format].toLowerCase());
 const dateLabel = (s: Slot) => `${dayName(s.date)} ${shortDate(s.date)}`;
@@ -23,6 +24,7 @@ const STEP_LABEL: Record<FlowStep, string> = {
   shots: "Shot list",
   media: "Media",
   broll: "B-roll",
+  cover: "Cover",
   music: "Music",
   words: "Caption",
   time: "Time",
@@ -31,8 +33,9 @@ const STEP_LABEL: Record<FlowStep, string> = {
 };
 
 export function stepsFor(slot: Slot): FlowStep[] {
-  if (slot.canvaDesign) return ["canva", "heading", "music", "words", "time", "preview"];
-  return ["canva", "idea", "shots", "media", "broll", "music", "words", "time", "preview"];
+  const cover: FlowStep[] = slot.format === "reel" ? ["cover"] : [];
+  if (slot.canvaDesign) return ["canva", "heading", ...cover, "music", "words", "time", "preview"];
+  return ["canva", "idea", "shots", "media", "broll", ...cover, "music", "words", "time", "preview"];
 }
 
 export interface StepProps {
@@ -134,6 +137,7 @@ export function PostFlow({
           {step === "shots" && <ShotsStep {...props} />}
           {step === "media" && <MediaStep {...props} />}
           {step === "broll" && <BrollStep {...props} />}
+          {step === "cover" && <CoverStep {...props} />}
           {step === "music" && <MusicStep {...props} />}
           {step === "words" && <WordsStep {...props} />}
           {step === "time" && <TimeStep {...props} />}
@@ -330,7 +334,7 @@ function HeadingStep({ slot, save, next }: StepProps) {
       </div>
       <div className="flow-nav">
         <button type="button" className="btn primary" disabled={!slot.title.trim()} onClick={() => next()}>
-          Next: music
+          {slot.format === "reel" ? "Next: cover" : "Next: music"}
         </button>
       </div>
     </div>

@@ -53,7 +53,7 @@ async function run(env: Env) {
       clear = true;
     }
     const saved = await save(env, row, next);
-    if (saved && clear) await env.OUTBOX.delete(out.publish.files.map((f) => f.key));
+    if (saved && clear) await env.OUTBOX.delete([...out.publish.files, ...(out.publish.cover ? [out.publish.cover] : [])].map((f) => f.key));
     console.log(`${slot.date} ${slot.title}: ${out.kind}${out.kind === "failed" ? ` (${out.message})` : ""}`);
   }
   await collectStats(env, cfg, today);
