@@ -1,14 +1,15 @@
 import { useEffect, useMemo } from "react";
-import { DayCell } from "../components/DayCell";
+import { Tile } from "../components/Tile";
+import { isCreated } from "../lib/planner";
 import { GridPreview } from "../components/GridPreview";
-import { addDays, shortDate, todayISO, weekStart } from "../lib/dates";
+import { addDays, dayName, shortDate, todayISO, weekStart } from "../lib/dates";
 import type { Calendar } from "../lib/useCalendar";
 import type { Slot } from "../lib/types";
 import { KIND_LABEL, lastDay, occurrences, type BrandEvent } from "../lib/events";
 
 const WEEKS = 4;
 
-export function Overview({ cal, events = [], onOpen, onYear }: { cal: Calendar; events?: BrandEvent[]; onOpen: (s: Slot) => void; onYear?: () => void }) {
+export function Overview({ cal, events = [], onOpen, onYear, onCalendar }: { cal: Calendar; events?: BrandEvent[]; onOpen: (s: Slot) => void; onYear?: () => void; onCalendar?: () => void }) {
   const today = todayISO();
   const start = weekStart(today);
   const end = addDays(start, 7 * WEEKS - 1);
@@ -17,12 +18,16 @@ export function Overview({ cal, events = [], onOpen, onYear }: { cal: Calendar; 
     void cal.ensureRange(start, end);
   }, [start, end, cal.ensureRange]);
 
-  const occ = useMemo(() => occurrences(events, start, end), [events, start, end]);
   const comingUp = useMemo(() => {
     const horizon = addDays(today, 60);
     return occurrences(events, today, horizon).filter((e) => lastDay(e) >= today && (e.start <= horizon || (e.submitBy ?? "9999") <= horizon)).slice(0, 6);
   }, [events, today]);
   const upcoming = useMemo(() => cal.slots.filter((s) => s.date >= start && s.date <= end), [cal.slots, start, end]);
+  // Only posts that have been made or started: empty slots and untouched ideas live on the Calendar page.
+  const created = useMemo(
+    () => upcoming.filter(isCreated).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)),
+    [upcoming],
+  );
   const soon = addDays(today, 3);
   const stats = {
     needMedia: upcoming.filter((s) => s.date >= today && s.date <= soon && s.status === "idea").length,
@@ -63,27 +68,35 @@ export function Overview({ cal, events = [], onOpen, onYear }: { cal: Calendar; 
           </section>
         )}
 
+        <div className="section-head">
+          <h3>Your posts</h3>
+          <span className="hint">The next {WEEKS} weeks. Empty slots and ideas are on the Calendar.</span>
+          <span className="spacer" />
+          {onCalendar && <button className="btn small" onClick={onCalendar}>Open the calendar</button>}
+        </div>
+        {created.length === 0 && (
+          <div className="empty-posts">
+            No posts made yet for the next {WEEKS} weeks.{" "}
+            {onCalendar && <button className="linkish" onClick={onCalendar}>Start one on the Calendar</button>}
+          </div>
+        )}
         {Array.from({ length: WEEKS }, (_, w) => {
           const ws = addDays(start, 7 * w);
+          const we = addDays(ws, 6);
+          const posts = created.filter((s) => s.date >= ws && s.date <= we);
+          if (!posts.length) return null;
           return (
             <section className="week" key={ws}>
               <h3 className="week-title">
-                {w === 0 ? "This week" : w === 1 ? "Next week" : `Week of ${shortDate(ws)}`} · {shortDate(ws)} to {shortDate(addDays(ws, 6))}
+                {w === 0 ? "This week" : w === 1 ? "Next week" : `Week of ${shortDate(ws)}`} · {shortDate(ws)} to {shortDate(we)}
               </h3>
-              <div className="days">
-                {Array.from({ length: 7 }, (_, d) => {
-                  const date = addDays(ws, d);
-                  return (
-                    <DayCell
-                      key={date}
-                      date={date}
-                      slots={upcoming.filter((s) => s.date === date)}
-                      onOpen={onOpen}
-                      events={occ.filter((e) => e.start <= date && lastDay(e) >= date)}
-                      deadlines={occ.filter((e) => e.submitBy === date)}
-                    />
-                  );
-                })}
+              <div className="post-row">
+                {posts.map((s) => (
+                  <div key={s.id} className={`post-cell${s.date < today ? " past" : ""}`}>
+                    <div className="post-day">{dayName(s.date)} {shortDate(s.date)}</div>
+                    <Tile slot={s} onOpen={onOpen} />
+                  </div>
+                ))}
               </div>
             </section>
           );

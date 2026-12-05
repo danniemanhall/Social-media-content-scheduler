@@ -115,7 +115,7 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
           {route.dept === "home" && <Home bd={bd} cal={cal} events={ev.visible} store={store} email={email} go={go} onOpen={open} />}
           {route.dept === "social" && (
             <>
-              {tab === "overview" && <Overview cal={cal} events={ev.visible} onOpen={open} onYear={() => setTab("year")} />}
+              {tab === "overview" && <Overview cal={cal} events={ev.visible} onOpen={open} onYear={() => setTab("year")} onCalendar={() => setTab("calendar")} />}
               {tab === "year" && <YearScreen cal={cal} ev={ev} store={store} onOpen={open} />}
               {tab === "calendar" && <CalendarScreen cal={cal} ev={ev} onOpen={open} />}
               {tab === "brief" && <BriefScreen cal={cal} store={store} />}

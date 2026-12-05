@@ -165,6 +165,9 @@ export function untouched(s: Slot) {
   );
 }
 
+/** A post someone has actually made or started (not an empty slot or an untouched suggestion). */
+export const isCreated = (s: Slot) => !isOpen(s) && !untouched(s);
+
 /**
  * Moves weeks planned with the old template (pre-filled topics, 2 grid posts)
  * to the new one: untouched future slots are removed, and each week gets open
