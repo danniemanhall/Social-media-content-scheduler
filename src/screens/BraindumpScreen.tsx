@@ -337,8 +337,16 @@ function Sticky({
           {AREAS.find((a) => a.id === note.area)?.short}
           {note.areaBy === "brain" && <span aria-hidden="true"> ✦</span>}
         </button>
-        {note.repeat && <span className="sticky-weekly" title="Repeats weekly: ticking it sends it back to the braindump">↻ weekly</span>}
         <span className="spacer" />
+        <button
+          className={`sticky-btn sticky-repeat-btn${note.repeat ? " on" : ""}`}
+          aria-pressed={!!note.repeat}
+          aria-label="Repeats every week"
+          title={note.repeat ? "Repeats every week: ticking it sends it back to the braindump. Click to stop repeating." : "Make this a weekly note: ticking it sends it back to the braindump for next time"}
+          onClick={() => bd.update(note.id, { repeat: !note.repeat })}
+        >
+          ↻{note.repeat && <span> weekly</span>}
+        </button>
         <select
           className="sticky-move"
           aria-label="Move to"
@@ -374,10 +382,6 @@ function Sticky({
               {a.short}
             </button>
           ))}
-          <label className="sticky-repeat">
-            <input type="checkbox" checked={!!note.repeat} onChange={(e) => bd.update(note.id, { repeat: e.target.checked })} />
-            Repeats every week (tick it off and it comes back to the braindump)
-          </label>
         </div>
       )}
     </article>
