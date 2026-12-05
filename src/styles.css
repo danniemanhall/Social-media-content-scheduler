@@ -767,3 +767,35 @@ a.btn { text-decoration: none; }
   .bd-board { grid-template-columns: 1fr; overflow: visible; }
   .bd-col { min-height: 0; }
 }
+
+/* ── Braindump: weekly notes, cheers and the done list ── */
+.bd-views { margin-bottom: 12px; }
+.bd-cheer { background: var(--olive); color: var(--ivory); border-radius: 10px; padding: 9px 14px; margin-bottom: 12px; font-size: 14px; font-weight: 500; animation: cheer-in 0.25s ease; }
+@keyframes cheer-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sticky-weekly { font-size: 11px; font-weight: 600; color: var(--espresso); background: rgba(255, 255, 255, 0.55); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.sticky-repeat { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; margin-top: 6px; width: 100%; }
+.sticky-repeat input { accent-color: var(--olive); margin-top: 2px; }
+.bd-done-ghost {
+  font-size: 12.5px; padding: 6px 10px; border-radius: 8px; color: var(--espresso); text-decoration: line-through; opacity: 0.7;
+  background: color-mix(in srgb, var(--tone) 22%, transparent); border-left: 3px solid var(--tone);
+}
+.done-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.done-head select { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 6px 10px; font-size: 15px; }
+.done-stats { display: grid; grid-template-columns: repeat(3, minmax(120px, 160px)) 1fr; gap: 12px; margin-bottom: 22px; align-items: stretch; }
+.done-stats .snap-stat { background: color-mix(in srgb, var(--tone) 22%, var(--paper)); border-radius: 12px; padding: 14px; align-self: start; }
+.done-bars { background: var(--paper); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 5px; border: 1px solid var(--line); }
+.done-bar { display: grid; grid-template-columns: 60px 1fr 34px; gap: 10px; align-items: center; border: 0; background: none; padding: 1px 0; font-size: 13px; text-align: left; }
+.done-bar.dim { opacity: 0.35; }
+.done-bar .track { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 15%, var(--ivory)); overflow: hidden; }
+.done-bar .fill { display: block; height: 10px; background: var(--tone); border-radius: 999px; }
+.done-bar b { text-align: right; }
+.done-week { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; }
+.done-week h3 { font-size: 19px; margin-bottom: 8px; }
+.done-week h3 .muted { font-family: "DM Sans", sans-serif; font-size: 13px; font-weight: 400; }
+.done-week ul { list-style: none; margin: 0; padding: 0; }
+.done-week li { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.done-week li:last-child { border-bottom: 0; }
+.done-week .when { color: var(--muted); font-size: 12px; min-width: 76px; }
+.done-week .what { flex: 1; }
+.done-week .by { font-size: 12px; }
+@media (max-width: 760px) { .done-stats { grid-template-columns: 1fr 1fr; } .done-bars { grid-column: 1 / -1; } }

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Store } from "./store";
-import { BRAIN_KEY, cleanNotes, mergeNotes, NOTES_KEY, type Note } from "./braindump";
+import { BRAIN_KEY, cleanNotes, doneEntry, doneKey, mergeDone, mergeNotes, NOTES_KEY, recycle, type DoneEntry, type Note } from "./braindump";
+import { todayISO } from "./dates";
 import { learn, type AreaId, type Brain } from "./areas";
 
 export type Braindump = ReturnType<typeof useBraindump>;
 
 /** Braindump notes, shared through the app's settings store and merged note-by-note so two people can work at once. */
-export function useBraindump(store: Store) {
+export function useBraindump(store: Store, email: string | null = null) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [brain, setBrain] = useState<Brain>({});
   const [loaded, setLoaded] = useState(false);
@@ -91,5 +92,71 @@ export function useBraindump(store: Store) {
     [store, update],
   );
 
-  return { notes, brain, loaded, error, save, update, setArea, refresh };
+  /** The done list, per year, loaded when first needed. */
+  const [done, setDone] = useState<Record<string, DoneEntry[]>>({});
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  const loadYear = useCallback(
+    async (year: string) => {
+      try {
+        const list = (await store.getSetting<DoneEntry[]>(doneKey(year))) ?? [];
+        setDone((d) => ({ ...d, [year]: mergeDone(d[year] ?? [], list) }));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [store],
+  );
+  useEffect(() => {
+    void loadYear(todayISO().slice(0, 4));
+  }, [loadYear]);
+
+  const saveDone = useCallback(
+    (changed: DoneEntry[]) => {
+      const years = [...new Set(changed.map((e) => e.day.slice(0, 4)))];
+      setDone((d) => {
+        const next = { ...d };
+        for (const y of years) next[y] = mergeDone(d[y] ?? [], changed.filter((e) => e.day.startsWith(y)));
+        return next;
+      });
+      queue.current = queue.current.then(async () => {
+        try {
+          for (const y of years) {
+            const remote = (await store.getSetting<DoneEntry[]>(doneKey(y))) ?? [];
+            await store.setSetting(doneKey(y), mergeDone(remote, changed.filter((e) => e.day.startsWith(y))));
+          }
+        } catch (e) {
+          setError(e instanceof Error ? e.message : String(e));
+        }
+      });
+    },
+    [store],
+  );
+
+  /**
+   * Tick or untick a note. Every tick goes on the done list.
+   * A repeating note goes back to the braindump straight away, ready for next week.
+   */
+  const toggleDone = useCallback(
+    (id: string) => {
+      const n = notesRef.current.find((x) => x.id === id);
+      if (!n) return;
+      const today = todayISO();
+      if (n.done) {
+        const last = Object.values(doneRef.current)
+          .flat()
+          .filter((e) => e.noteId === id && !e.undone)
+          .sort((a, b) => b.doneAt.localeCompare(a.doneAt))[0];
+        if (last) saveDone([{ ...last, undone: true }]);
+        update(id, { done: false });
+        return;
+      }
+      saveDone([doneEntry(n, today, email)]);
+      if (n.repeat) save([recycle(n)]);
+      else update(id, { done: true });
+    },
+    [email, save, saveDone, update],
+  );
+
+  return { notes, brain, loaded, error, save, update, setArea, refresh, done, loadYear, toggleDone };
 }

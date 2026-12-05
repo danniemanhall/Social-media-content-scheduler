@@ -33,7 +33,7 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
   const cal = useCalendar(store);
   const lib = useMediaLibrary(store);
   const ev = useEvents(store);
-  const bd = useBraindump(store);
+  const bd = useBraindump(store, email);
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
   const tab = route.tab;
   const setTab = (t: SocialTab) => setRoute({ dept: "social", tab: t });

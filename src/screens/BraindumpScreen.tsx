@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { addDays, dayName, shortDate, todayISO, weekStart } from "../lib/dates";
 import { AREAS, areaLabel, guessArea, type AreaId } from "../lib/areas";
 import { columnOf, newNote, placeNote, planningMonday, weekDays, type Note } from "../lib/braindump";
+import { DoneList } from "./DoneList";
 import { rhythmForWeek } from "../lib/dashboard";
 import type { Braindump } from "../lib/useBraindump";
 
@@ -18,6 +19,19 @@ export function BraindumpScreen({ bd }: { bd: Braindump }) {
   const [over, setOver] = useState<{ col: string; index: number } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [undo, setUndo] = useState<Note | null>(null);
+  const [view, setView] = useState<"board" | "done">("board");
+  const [cheer, setCheer] = useState<string | null>(null);
+  const cheerTimer = useRef<number>();
+  const tick = (n: Note) => {
+    bd.toggleDone(n.id);
+    if (!n.done) {
+      setCheer(n.repeat ? `Nice! "${n.text}" is done, and it's back in the braindump for next time.` : `Nice! "${n.text}" is done.`);
+      window.clearTimeout(cheerTimer.current);
+      cheerTimer.current = window.setTimeout(() => setCheer(null), 3500);
+    }
+  };
+  const doneThisYear = bd.done[today.slice(0, 4)] ?? [];
+  const repeatsDoneOn = (day: string) => doneThisYear.filter((e) => e.repeat && !e.undone && e.day === day);
   const remove = (n: Note) => {
     bd.update(n.id, { deleted: true });
     setUndo(n);
@@ -123,11 +137,18 @@ export function BraindumpScreen({ bd }: { bd: Braindump }) {
                 }}
                 bd={bd}
                 onDelete={remove}
+                onTick={tick}
               />
             </div>
           ))}
           {dropAt >= shown.length && <div className="bd-drop-line" />}
-          {shown.length === 0 && <div className="bd-empty">{col === "dump" ? "Nothing here. Dump a thought above." : "Drag notes here"}</div>}
+          {col !== "dump" &&
+            repeatsDoneOn(col).map((e) => (
+              <div key={e.id} className={`bd-done-ghost a-${e.area}`} title="A weekly note you ticked off here. It's back in the braindump for next week.">
+                ✓ {e.text}
+              </div>
+            ))}
+          {shown.length === 0 && (col === "dump" || !repeatsDoneOn(col).length) && <div className="bd-empty">{col === "dump" ? "Nothing here. Dump a thought above." : "Drag notes here"}</div>}
         </div>
       </section>
     );
@@ -167,6 +188,17 @@ export function BraindumpScreen({ bd }: { bd: Braindump }) {
         </button>
       </div>
 
+      <div className="seg bd-views">
+        <button aria-pressed={view === "board"} onClick={() => setView("board")}>Board</button>
+        <button aria-pressed={view === "done"} onClick={() => setView("done")}>
+          Done list{doneThisYear.filter((e) => !e.undone).length ? ` · ${doneThisYear.filter((e) => !e.undone).length}` : ""}
+        </button>
+      </div>
+      {cheer && <div className="bd-cheer">✓ {cheer}</div>}
+      {view === "done" ? (
+        <DoneList bd={bd} />
+      ) : (
+      <>
       <div className="bd-toolbar">
         <div className="bd-legend">
           {AREAS.filter((a) => a.id !== "other" || counts.other).map((a) => (
@@ -225,6 +257,8 @@ export function BraindumpScreen({ bd }: { bd: Braindump }) {
           )}
         </div>
       )}
+      </>
+      )}
     </div>
   );
 }
@@ -238,8 +272,10 @@ function Sticky({
   onDragEnd,
   bd,
   onDelete,
+  onTick,
 }: {
   onDelete: (n: Note) => void;
+  onTick: (n: Note) => void;
   note: Note;
   carried?: boolean;
   days: string[];
@@ -301,6 +337,7 @@ function Sticky({
           {AREAS.find((a) => a.id === note.area)?.short}
           {note.areaBy === "brain" && <span aria-hidden="true"> ✦</span>}
         </button>
+        {note.repeat && <span className="sticky-weekly" title="Repeats weekly: ticking it sends it back to the braindump">↻ weekly</span>}
         <span className="spacer" />
         <select
           className="sticky-move"
@@ -315,7 +352,7 @@ function Sticky({
             </option>
           ))}
         </select>
-        <button className="sticky-btn" aria-label={note.done ? "Mark not done" : "Mark done"} title={note.done ? "Not done" : "Done"} onClick={() => bd.update(note.id, { done: !note.done })}>
+        <button className="sticky-btn" aria-label={note.done ? "Mark not done" : "Mark done"} title={note.done ? "Not done" : "Done"} onClick={() => onTick(note)}>
           {note.done ? "↺" : "✓"}
         </button>
         <button className="sticky-btn" aria-label="Delete note" title="Delete" onClick={() => onDelete(note)}>
@@ -337,6 +374,10 @@ function Sticky({
               {a.short}
             </button>
           ))}
+          <label className="sticky-repeat">
+            <input type="checkbox" checked={!!note.repeat} onChange={(e) => bd.update(note.id, { repeat: e.target.checked })} />
+            Repeats every week (tick it off and it comes back to the braindump)
+          </label>
         </div>
       )}
     </article>

@@ -50,3 +50,26 @@ describe("board", () => {
     expect(after.map((n) => n.id)).toEqual(["b", "a", "c"]);
   });
 });
+
+import { doneByWeek, doneCsv, doneEntry, mergeDone, recycle } from "./braindump";
+describe("done list", () => {
+  it("logs the planned day, sends weekly notes back to the dump", () => {
+    const n = note("w", { text: "Sales report", area: "sales", day: "2026-12-02", repeat: true });
+    const e = doneEntry(n, "2026-12-03", "daniel@x.co");
+    expect(e.day).toBe("2026-12-02");
+    expect(e.repeat).toBe(true);
+    const back = recycle(n);
+    expect(back.day).toBeUndefined();
+    expect(back.done).toBe(false);
+  });
+  it("counts a note planned for later as done today", () => {
+    expect(doneEntry(note("x", { day: "2026-12-09" }), "2026-12-03", null).day).toBe("2026-12-03");
+  });
+  it("groups by week, skips unticked, keeps unticks after merging", () => {
+    const a = doneEntry(note("a"), "2026-12-01", null);
+    const b = doneEntry(note("b"), "2026-12-08", null);
+    const merged = mergeDone([a, b], [{ ...b, undone: true }]);
+    expect(doneByWeek(merged).map((w) => [w.monday, w.items.length])).toEqual([["2026-11-30", 1]]);
+    expect(doneCsv(merged).split("\n")).toHaveLength(2);
+  });
+});

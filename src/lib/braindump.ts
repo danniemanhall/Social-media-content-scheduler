@@ -11,6 +11,8 @@ export interface Note {
   /** ISO day it's planned for; empty means it's still in the dump. */
   day?: string;
   done?: boolean;
+  /** A weekly job: ticking it logs it as done and sends it back to the braindump for next time. */
+  repeat?: boolean;
   /** Position within its column, small first. */
   order: number;
   createdAt: string;
@@ -79,3 +81,56 @@ export function planningMonday(today: string): string {
 }
 /** The day "today's plan" shows: today, or Monday on a weekend. */
 export const planningDay = (today: string) => (dayOfWeek(today) >= 6 ? planningMonday(today) : today);
+
+/** One ticked-off note, kept for the year's done list (settings `braindump:done:<year>`). */
+export interface DoneEntry {
+  id: string;
+  noteId: string;
+  text: string;
+  area: Note["area"];
+  /** The day it counts for: the day it was planned for, or the day it was ticked. */
+  day: string;
+  doneAt: string;
+  by?: string;
+  repeat?: boolean;
+  /** Unticked again: kept as a marker so the merge doesn't bring it back. */
+  undone?: boolean;
+}
+
+export const doneKey = (year: string | number) => `braindump:done:${year}`;
+
+export function doneEntry(n: Note, today: string, by: string | null, now = new Date().toISOString()): DoneEntry {
+  const day = n.day && n.day <= today ? n.day : today;
+  return { id: `d-${crypto.randomUUID().slice(0, 10)}`, noteId: n.id, text: n.text, area: n.area, day, doneAt: now, by: by ?? undefined, repeat: n.repeat || undefined };
+}
+
+export function mergeDone(a: DoneEntry[], b: DoneEntry[]): DoneEntry[] {
+  const byId = new Map<string, DoneEntry>();
+  for (const e of [...a, ...b]) {
+    const have = byId.get(e.id);
+    if (!have || (e.undone && !have.undone)) byId.set(e.id, e);
+  }
+  return [...byId.values()].sort((x, y) => x.day.localeCompare(y.day) || x.doneAt.localeCompare(y.doneAt));
+}
+
+/** Ticking a repeating note: log it and send it back to the dump, at the bottom. */
+export function recycle(n: Note, now = new Date().toISOString()): Note {
+  return { ...n, day: undefined, done: false, order: Date.now(), updatedAt: now };
+}
+
+/** Groups the year's done list by work week (Monday), newest week first. */
+export function doneByWeek(entries: DoneEntry[]): { monday: string; items: DoneEntry[] }[] {
+  const weeks = new Map<string, DoneEntry[]>();
+  for (const e of entries) {
+    if (e.undone) continue;
+    const m = weekStart(e.day);
+    weeks.set(m, [...(weeks.get(m) ?? []), e]);
+  }
+  return [...weeks.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([monday, items]) => ({ monday, items }));
+}
+
+export function doneCsv(entries: DoneEntry[]): string {
+  const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  const rows = entries.filter((e) => !e.undone).map((e) => [e.day, weekStart(e.day), q(e.text), q(e.area), e.repeat ? "weekly" : "", q(e.by ?? "")].join(","));
+  return ["date,week_of,task,department,repeats,done_by", ...rows].join("\n");
+}

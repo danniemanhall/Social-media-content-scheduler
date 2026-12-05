@@ -77,8 +77,11 @@ export function Home({ bd, cal, events, store, email, go, onOpen }: Props) {
       today: live.filter((x) => x.c!.col === day).map((x) => x.n).sort((a, b) => Number(!!a.done) - Number(!!b.done) || a.order - b.order),
       dump: live.filter((x) => x.c!.col === "dump").length,
       week: live.filter((x) => x.c!.col !== "dump" && !x.n.done).length,
+      // Weekly notes ticked off today have gone back to the braindump; still show the tick.
+      repeatsDone: (bd.done[day.slice(0, 4)] ?? []).filter((e) => e.repeat && !e.undone && e.day === day),
+      doneWeek: (bd.done[today.slice(0, 4)] ?? []).filter((e) => !e.undone && weekStart(e.day) === ws).length,
     };
-  }, [bd.notes, ws, today]);
+  }, [bd.notes, bd.done, ws, today]);
 
   const hour = Number(new Intl.DateTimeFormat("en-ZA", { hour: "numeric", hour12: false, timeZone: "Africa/Johannesburg" }).format(new Date()));
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -139,22 +142,29 @@ export function Home({ bd, cal, events, store, email, go, onOpen }: Props) {
       case "plan":
         return (
           <Card id={id} title={plan.day === today ? "Today's plan" : "Monday's plan"} action="Braindump" onAction={() => go({ dept: "planner", tab: "overview" })}>
-            {plan.today.length === 0 ? (
+            {plan.today.length === 0 && plan.repeatsDone.length === 0 ? (
               <p className="muted">Nothing planned yet. Drag notes onto {plan.day === today ? "today" : "Monday"} on the braindump board.</p>
             ) : (
               <ul className="snap-list">
                 {plan.today.map((n) => (
                   <li key={n.id} className={n.done ? "past" : undefined}>
-                    <button className="plan-tick" aria-label={n.done ? "Mark not done" : "Mark done"} onClick={() => bd.update(n.id, { done: !n.done })}>
+                    <button className="plan-tick" aria-label={n.done ? "Mark not done" : "Mark done"} onClick={() => bd.toggleDone(n.id)}>
                       {n.done ? "✓" : ""}
                     </button>
                     <span className="what" style={n.done ? { textDecoration: "line-through" } : undefined}>{n.text}</span>
                     <span className={`area-chip tiny a-${n.area}`}>{AREAS.find((a) => a.id === n.area)?.short}</span>
                   </li>
                 ))}
+                {plan.repeatsDone.map((e) => (
+                  <li key={e.id} className="past">
+                    <span className="plan-tick">✓</span>
+                    <span className="what" style={{ textDecoration: "line-through" }}>{e.text}</span>
+                    <span className={`area-chip tiny a-${e.area}`}>{AREAS.find((a) => a.id === e.area)?.short}</span>
+                  </li>
+                ))}
               </ul>
             )}
-            <p className="muted small">{plan.week} still to do {plan.day === today ? "this" : "next"} week · {plan.dump} in the braindump</p>
+            <p className="muted small">{plan.doneWeek} done this week · {plan.week} still to do {plan.day === today ? "this" : "next"} week · {plan.dump} in the braindump</p>
           </Card>
         );
       case "rhythm":
