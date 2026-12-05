@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FORMAT_LABEL } from "../../lib/brand";
 import { dayName, shortDate } from "../../lib/dates";
 import { isOpen } from "../../lib/planner";
-import { applyIdea, formatsFor, rankIdeas } from "../../lib/postSuggest";
+import { applyIdea, formatsFor, nextClaudeRun, rankIdeas } from "../../lib/postSuggest";
 import { suggestIdeas } from "../../lib/suggest";
 import { addDays } from "../../lib/dates";
 import type { BrandEvent } from "../../lib/events";
@@ -286,7 +286,7 @@ function IdeaStep({ slot, cal, events, save, next }: StepProps) {
             onClick={() => save({ askClaude: true, notes: `Suggest 10 new ${kindLabel(slot)} ideas about: ${asked}` })}
             disabled={slot.askClaude}
           >
-            {slot.askClaude ? "Claude will add ideas on its next run (about 7 AM, 12 PM or 8 PM)." : "Ask Claude for fresh ideas about this"}
+            {slot.askClaude ? `✓ Asked. Claude will add 10 ideas to this list ${nextClaudeRun()}.` : "Ask Claude for fresh ideas about this"}
           </button>
         </p>
       )}

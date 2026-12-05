@@ -812,3 +812,12 @@ a.btn { text-decoration: none; }
 .done-week li:hover .done-remove { opacity: 1; }
 .done-remove:hover { background: var(--ivory); color: var(--danger); }
 @media (hover: none) { .done-remove { opacity: 0.8; } }
+
+/* ── Social media overview: only posts that exist ── */
+.post-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.post-cell { display: flex; flex-direction: column; gap: 4px; }
+.post-cell.past { opacity: 0.6; }
+.post-day { font-size: 12px; color: var(--muted); font-weight: 500; }
+.empty-posts { background: var(--paper); border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 22px; text-align: center; color: var(--muted); margin-bottom: 18px; }
+
+.ask-note { background: color-mix(in srgb, var(--area-social, #a17a5e) 12%, transparent); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
