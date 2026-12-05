@@ -154,6 +154,16 @@ export function useBraindump(store: Store, email: string | null = null) {
     [email, saveDone, update],
   );
 
+  /** Ticked by mistake: take it off the done list, and untick the note if it's still waiting on the board. */
+  const removeDone = useCallback(
+    (e: DoneEntry) => {
+      saveDone([{ ...e, undone: true }]);
+      const n = notesRef.current.find((x) => x.id === e.noteId);
+      if (n?.done && !n.deleted) update(n.id, { done: false });
+    },
+    [saveDone, update],
+  );
+
   /** After ticking: put the note back in the braindump for another week. It stays on the done list. */
   const reuse = useCallback(
     (id: string) => {
@@ -165,5 +175,5 @@ export function useBraindump(store: Store, email: string | null = null) {
   /** After ticking: take the note off the board. It stays on the done list. */
   const clear = useCallback((id: string) => update(id, { deleted: true }), [update]);
 
-  return { notes, brain, loaded, error, save, update, setArea, refresh, done, loadYear, toggleDone, reuse, clear };
+  return { notes, brain, loaded, error, save, update, setArea, refresh, done, loadYear, toggleDone, reuse, clear, removeDone };
 }

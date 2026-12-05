@@ -91,6 +91,9 @@ export function DoneList({ bd }: { bd: Braindump }) {
                 <span className={`area-dot a-${e.area}`} />
                 <span className="what">{e.text}</span>
                 {e.by && <span className="muted by">{e.by.split("@")[0]}</span>}
+                <button className="done-remove" aria-label={`Remove "${e.text}" from the done list`} title="Ticked by mistake? Remove it from the done list" onClick={() => bd.removeDone(e)}>
+                  ×
+                </button>
               </li>
             ))}
           </ul>

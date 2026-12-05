@@ -808,3 +808,7 @@ a.btn { text-decoration: none; }
 .sticky-next button + button { background: rgba(255, 255, 255, 0.7); color: var(--espresso); }
 .sticky.done { opacity: 1; }
 .sticky.done .sticky-text { opacity: 0.55; }
+.done-remove { border: 0; background: transparent; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); font-size: 16px; padding: 0; opacity: 0.5; }
+.done-week li:hover .done-remove { opacity: 1; }
+.done-remove:hover { background: var(--ivory); color: var(--danger); }
+@media (hover: none) { .done-remove { opacity: 0.8; } }
