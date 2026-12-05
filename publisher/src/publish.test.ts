@@ -71,6 +71,13 @@ describe("publisher", () => {
     expect(g.calls.some((c) => c.path === "page1/videos")).toBe(true);
   });
 
+  it("sends a reel's chosen cover to Instagram", async () => {
+    const g = fakeGraph();
+    const s = slot("reel", [vid("r.mp4")]);
+    await processSlot({ ...s, publish: { ...s.publish!, cover: { key: "c.jpg", url: "https://r2/c.jpg", type: "image" } } }, cfg, g.fetcher);
+    expect(g.calls[0].params).toMatchObject({ media_type: "REELS", cover_url: "https://r2/c.jpg" });
+  });
+
   it("posts stories to Instagram only", async () => {
     const g = fakeGraph();
     const out = await processSlot(slot("story", [img("s.jpg")]), cfg, g.fetcher);

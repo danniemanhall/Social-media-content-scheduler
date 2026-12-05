@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gridOrder } from "../GridPreview";
 import { dueByHand } from "../HandPostReminders";
 import { stepsFor } from "./PostFlow";
+import { coverCandidates } from "./CoverStep";
 import { framesOf } from "./InstagramPreview";
 import { openSlot } from "../../lib/planner";
 import type { Slot } from "../../lib/types";
@@ -15,16 +16,27 @@ const s = (id: string, date: string, time: string, format: Slot["format"], statu
 });
 
 describe("grid preview", () => {
-  it("shows grid posts and reels that are approved, scheduled or posted, newest top-left", () => {
+  it("shows grid posts and reels from ready for approval onwards, newest top-left", () => {
     const slots = [
       s("old", "2026-11-01", "12:00", "post", "posted"),
       s("story", "2026-11-25", "10:00", "story", "scheduled"),
       s("later", "2026-11-27", "12:30", "carousel", "scheduled"),
       s("reel", "2026-11-25", "12:00", "reel", "approved"),
       s("draft", "2026-11-26", "12:00", "post", "media"),
+      s("review", "2026-12-08", "12:00", "reel", "review"),
+      { ...s("nomedia", "2026-12-09", "12:00", "post", "approved"), media: [] },
     ];
-    expect(gridOrder(slots).map((x) => x.id)).toEqual(["later", "reel", "old"]);
-    expect(gridOrder(slots, "draft").map((x) => x.id)).toEqual(["later", "draft", "reel", "old"]);
+    expect(gridOrder(slots).map((x) => x.id)).toEqual(["nomedia", "review", "later", "reel", "old"]);
+    expect(gridOrder(slots, "draft").map((x) => x.id)).toEqual(["nomedia", "review", "later", "draft", "reel", "old"]);
+  });
+});
+
+describe("reel cover", () => {
+  it("adds a cover step for reels only, and the grid shows the cover", () => {
+    expect(stepsFor(s("r", "2026-12-08", "12:00", "reel", "review"))).toContain("cover");
+    expect(stepsFor(s("p", "2026-12-08", "12:00", "post", "review"))).not.toContain("cover");
+    const cover = photo("cover");
+    expect(coverCandidates([photo("a"), cover], [cover, photo("b")]).map((m) => m.id)).toEqual(["a", "cover", "b"]);
   });
 });
 

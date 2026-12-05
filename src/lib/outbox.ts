@@ -88,6 +88,19 @@ export async function sendToOutbox(slot: Slot, onStep: (label: string) => void):
   return out;
 }
 
+/** Reels: hands the chosen cover photo to the outbox as a 9:16 JPEG, for Instagram's cover_url. */
+export async function sendCover(slot: Slot, onStep: (label: string) => void): Promise<OutboxFile | undefined> {
+  if (slot.format !== "reel" || !slot.cover) return undefined;
+  onStep("Preparing the cover…");
+  const blob = await toJpeg(await blobOf(slot.cover), true);
+  const name = `${slot.id.replace(/[^\w-]/g, "")}-${crypto.randomUUID().slice(0, 8)}-cover.jpg`;
+  onStep("Uploading the cover…");
+  const res = await fetch(`/api/outbox/${name}`, { method: "PUT", body: blob, headers: { "content-type": "image/jpeg" } });
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Cover upload failed (${res.status}).`);
+  const { key, url } = (await res.json()) as { key: string; url: string };
+  return { key, url, type: "image" };
+}
+
 export async function clearOutbox(files: OutboxFile[]) {
   await Promise.all(files.map((f) => fetch(`/api/outbox/${f.key}`, { method: "DELETE" }).catch(() => undefined)));
 }

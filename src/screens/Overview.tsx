@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from "react";
-import { Tile } from "../components/Tile";
+import { DayCell } from "../components/DayCell";
 import { isCreated } from "../lib/planner";
 import { GridPreview } from "../components/GridPreview";
-import { addDays, dayName, shortDate, todayISO, weekStart } from "../lib/dates";
+import { addDays, shortDate, todayISO, weekStart } from "../lib/dates";
 import type { Calendar } from "../lib/useCalendar";
 import type { Slot } from "../lib/types";
 import { KIND_LABEL, lastDay, occurrences, type BrandEvent } from "../lib/events";
@@ -22,6 +22,7 @@ export function Overview({ cal, events = [], onOpen, onYear, onCalendar }: { cal
     const horizon = addDays(today, 60);
     return occurrences(events, today, horizon).filter((e) => lastDay(e) >= today && (e.start <= horizon || (e.submitBy ?? "9999") <= horizon)).slice(0, 6);
   }, [events, today]);
+  const occ = useMemo(() => occurrences(events, start, end), [events, start, end]);
   const upcoming = useMemo(() => cal.slots.filter((s) => s.date >= start && s.date <= end), [cal.slots, start, end]);
   // Only posts that have been made or started: empty slots and untouched ideas live on the Calendar page.
   const created = useMemo(
@@ -83,20 +84,25 @@ export function Overview({ cal, events = [], onOpen, onYear, onCalendar }: { cal
         {Array.from({ length: WEEKS }, (_, w) => {
           const ws = addDays(start, 7 * w);
           const we = addDays(ws, 6);
-          const posts = created.filter((s) => s.date >= ws && s.date <= we);
-          if (!posts.length) return null;
           return (
             <section className="week" key={ws}>
               <h3 className="week-title">
                 {w === 0 ? "This week" : w === 1 ? "Next week" : `Week of ${shortDate(ws)}`} · {shortDate(ws)} to {shortDate(we)}
               </h3>
-              <div className="post-row">
-                {posts.map((s) => (
-                  <div key={s.id} className={`post-cell${s.date < today ? " past" : ""}`}>
-                    <div className="post-day">{dayName(s.date)} {shortDate(s.date)}</div>
-                    <Tile slot={s} onOpen={onOpen} />
-                  </div>
-                ))}
+              <div className="days">
+                {Array.from({ length: 7 }, (_, d) => {
+                  const date = addDays(ws, d);
+                  return (
+                    <DayCell
+                      key={date}
+                      date={date}
+                      slots={created.filter((s) => s.date === date)}
+                      onOpen={onOpen}
+                      events={occ.filter((e) => e.start <= date && lastDay(e) >= date)}
+                      deadlines={occ.filter((e) => e.submitBy === date)}
+                    />
+                  );
+                })}
               </div>
             </section>
           );
@@ -112,7 +118,7 @@ export function Overview({ cal, events = [], onOpen, onYear, onCalendar }: { cal
           </div>
         </div>
         <GridPreview slots={cal.slots} onOpen={onOpen} />
-        <p className="ig-note">Posted, scheduled and approved grid posts and reels, newest top-left in the order they go out, the way your profile will show them. Check the colours flow and no two neighbours look the same.</p>
+        <p className="ig-note">Grid posts and reels from ready for approval onwards (dashed until Carli approves), newest top-left in the order they go out, the way your profile will show them. Check the colours flow and no two neighbours look the same.</p>
       </aside>
     </div>
   );

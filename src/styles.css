@@ -821,3 +821,10 @@ a.btn { text-decoration: none; }
 .empty-posts { background: var(--paper); border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 22px; text-align: center; color: var(--muted); margin-bottom: 18px; }
 
 .ask-note { background: color-mix(in srgb, var(--area-social, #a17a5e) 12%, transparent); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+.ig-cell.upcoming.pending::after { box-shadow: none; outline: 2px dashed rgba(161, 122, 94, 0.7); outline-offset: -3px; }
+
+/* Reel cover step */
+.cover-layout { display: grid; grid-template-columns: 1fr 260px; gap: 18px; align-items: start; }
+.cover-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.cover-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+@media (max-width: 760px) { .cover-layout { grid-template-columns: 1fr; } .cover-preview { max-width: 260px; } }

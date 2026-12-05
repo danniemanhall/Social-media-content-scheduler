@@ -232,7 +232,7 @@ export function BrollStep({ slot, next }: StepProps) {
         <>
           <p className="hint">B-roll is made from photos, and this post has none.</p>
           <div className="flow-nav">
-            <button type="button" className="btn primary" onClick={() => next()}>Next: music</button>
+            <button type="button" className="btn primary" onClick={() => next()}>{slot.format === "reel" ? "Next: cover" : "Next: music"}</button>
           </div>
         </>
       ) : made ? (

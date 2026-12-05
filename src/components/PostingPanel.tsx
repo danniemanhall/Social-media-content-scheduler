@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { clearOutbox, filesFor, outboxReady, sendToOutbox } from "../lib/outbox";
+import { clearOutbox, filesFor, outboxReady, sendCover, sendToOutbox } from "../lib/outbox";
 import type { Slot } from "../lib/types";
 
 const when = (s: Slot) =>
@@ -42,7 +42,8 @@ export function PostingPanel({ slot, save }: { slot: Slot; save: (patch: Partial
     setError(null);
     try {
       const files = await sendToOutbox(slot, setStep);
-      save({ status: "scheduled", publish: { files, queuedAt: new Date().toISOString() } });
+      const cover = await sendCover(slot, setStep);
+      save({ status: "scheduled", publish: { files, cover, queuedAt: new Date().toISOString() } });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -50,7 +51,7 @@ export function PostingPanel({ slot, save }: { slot: Slot; save: (patch: Partial
     }
   };
   const unschedule = async () => {
-    if (pub) await clearOutbox(pub.files);
+    if (pub) await clearOutbox(pub.cover ? [...pub.files, pub.cover] : pub.files);
     save({ status: "approved", publish: undefined });
   };
 

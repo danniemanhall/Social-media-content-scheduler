@@ -111,6 +111,10 @@ export interface Slot {
   stillMedia?: MediaRef[];
   /** Caption options Claude wrote for this post when asked, to pick from in the flow. */
   captionOptions?: string[];
+  /** Reels: the photo shown as the reel's cover and on the profile grid. Missing = Instagram uses the first frame. */
+  cover?: MediaRef;
+  /** Calls to action Claude wrote to go with its caption options. */
+  ctaOptions?: string[];
   /** A note for the content creator, shown on this post's card in the month brief. */
   briefNote?: string;
 }
@@ -119,7 +123,7 @@ export interface Slot {
  * The guided steps for making a post. `canva` asks whether to pull a design
  * from Canva first; a Canva design then skips straight to `heading`.
  */
-export type FlowStep = "canva" | "idea" | "heading" | "shots" | "media" | "broll" | "music" | "words" | "time" | "preview" | "done";
+export type FlowStep = "canva" | "idea" | "heading" | "shots" | "media" | "broll" | "cover" | "music" | "words" | "time" | "preview" | "done";
 
 export interface Song {
   title: string;
@@ -176,6 +180,8 @@ export interface OutboxFile {
 /** Progress of one post through the publisher. */
 export interface Publish {
   files: OutboxFile[];
+  /** Reels: the cover photo in the outbox, sent to Instagram as cover_url. */
+  cover?: OutboxFile;
   queuedAt: string;
   queuedBy?: string;
   ig?: { containerId?: string; mediaId?: string; permalink?: string; frames?: { containerId?: string; mediaId?: string }[] };
