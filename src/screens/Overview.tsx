@@ -112,7 +112,7 @@ export function Overview({ cal, events = [], onOpen, onYear, onCalendar }: { cal
           </div>
         </div>
         <GridPreview slots={cal.slots} onOpen={onOpen} />
-        <p className="ig-note">Posted, scheduled and approved grid posts and reels, newest top-left in the order they go out, the way your profile will show them. Check the colours flow and no two neighbours look the same.</p>
+        <p className="ig-note">Grid posts and reels from ready for approval onwards (dashed until Carli approves), newest top-left in the order they go out, the way your profile will show them. Check the colours flow and no two neighbours look the same.</p>
       </aside>
     </div>
   );

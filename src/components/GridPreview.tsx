@@ -3,9 +3,12 @@ import { shortDate } from "../lib/dates";
 import type { Slot } from "../lib/types";
 import { useThumbUrl } from "./Thumb";
 
-/** Posts that land on the profile grid: grid posts, carousels and reels (they're shared to the feed). */
+/**
+ * Posts that land on the profile grid: grid posts, carousels and reels (they're shared to the feed), once they're
+ * ready for approval or further along. One still without media shows as a labelled blank cell, so it's never missing.
+ */
 export function onGrid(s: Slot) {
-  return s.format !== "story" && s.media.length > 0 && ["approved", "scheduled", "posted"].includes(s.status);
+  return s.format !== "story" && ["review", "approved", "scheduled", "posted"].includes(s.status) && (s.media.length > 0 || s.status !== "posted");
 }
 
 /**
@@ -34,18 +37,19 @@ export function GridPreview({ slots, highlight, onOpen, cells = 12 }: { slots: S
 
 function GridCell({ slot: s, on, onOpen }: { slot: Slot; on: boolean; onOpen?: (s: Slot) => void }) {
   const thumb = useThumbUrl(s.media.find((m) => m.thumbnail) ?? s.media[0]);
-  const label = s.status === "posted" ? "Posted" : `${s.status === "scheduled" ? "Goes out" : "Approved for"} ${shortDate(s.date)}`;
+  const label =
+    s.status === "posted" ? "Posted" : `${s.status === "scheduled" ? "Goes out" : s.status === "approved" ? "Approved for" : "For approval"} ${shortDate(s.date)}`;
   return (
     <button
       type="button"
-      className={`ig-cell ${thumb ? "" : "empty"} ${on ? "highlight" : ""} ${s.status !== "posted" ? "upcoming" : ""}`}
+      className={`ig-cell ${thumb ? "" : "empty"} ${on ? "highlight" : ""} ${s.status !== "posted" ? "upcoming" : ""} ${s.status === "review" ? "pending" : ""}`}
       style={thumb ? { backgroundImage: `url("${thumb}")` } : undefined}
       onClick={() => onOpen?.(s)}
       title={`${shortDate(s.date)} ${s.time} · ${s.title}`}
     >
       <span className="ig-cell-label">
         {s.format === "reel" ? "▶ " : s.format === "carousel" ? "❐ " : ""}
-        {on && s.status !== "posted" && !["approved", "scheduled"].includes(s.status) ? "This post" : label}
+        {on && s.status !== "posted" && !["review", "approved", "scheduled"].includes(s.status) ? "This post" : label}
       </span>
     </button>
   );
