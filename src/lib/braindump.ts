@@ -56,7 +56,7 @@ export const weekDays = (monday: string) => Array.from({ length: WORKDAYS }, (_,
 export function columnOf(n: Note, monday: string, today: string): { col: "dump" | string; carried?: boolean } | null {
   if (n.deleted) return null;
   const days = weekDays(monday);
-  if (!n.day) return n.done ? null : { col: "dump" };
+  if (!n.day) return { col: "dump" };
   if (days.includes(n.day)) return { col: n.day };
   if (n.day < monday && !n.done && monday <= today) return { col: "dump", carried: true };
   return null;

@@ -90,7 +90,6 @@ export function DoneList({ bd }: { bd: Braindump }) {
                 <span className="when">{dayName(e.day).slice(0, 3)} {shortDate(e.day)}</span>
                 <span className={`area-dot a-${e.area}`} />
                 <span className="what">{e.text}</span>
-                {e.repeat && <span className="sticky-weekly">↻ weekly</span>}
                 {e.by && <span className="muted by">{e.by.split("@")[0]}</span>}
               </li>
             ))}

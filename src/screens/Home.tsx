@@ -78,7 +78,7 @@ export function Home({ bd, cal, events, store, email, go, onOpen }: Props) {
       dump: live.filter((x) => x.c!.col === "dump").length,
       week: live.filter((x) => x.c!.col !== "dump" && !x.n.done).length,
       // Weekly notes ticked off today have gone back to the braindump; still show the tick.
-      repeatsDone: (bd.done[day.slice(0, 4)] ?? []).filter((e) => e.repeat && !e.undone && e.day === day),
+      repeatsDone: (bd.done[day.slice(0, 4)] ?? []).filter((e) => !e.undone && e.day === day && !bd.notes.some((n) => n.id === e.noteId && n.done && !n.deleted && n.day === day)),
       doneWeek: (bd.done[today.slice(0, 4)] ?? []).filter((e) => !e.undone && weekStart(e.day) === ws).length,
     };
   }, [bd.notes, bd.done, ws, today]);

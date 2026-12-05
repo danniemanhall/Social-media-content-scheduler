@@ -133,10 +133,7 @@ export function useBraindump(store: Store, email: string | null = null) {
     [store],
   );
 
-  /**
-   * Tick or untick a note. Every tick goes on the done list.
-   * A repeating note goes back to the braindump straight away, ready for next week.
-   */
+  /** Tick or untick a note. Every tick goes on the done list; the note then waits for "use again" or "clear". */
   const toggleDone = useCallback(
     (id: string) => {
       const n = notesRef.current.find((x) => x.id === id);
@@ -152,11 +149,21 @@ export function useBraindump(store: Store, email: string | null = null) {
         return;
       }
       saveDone([doneEntry(n, today, email)]);
-      if (n.repeat) save([recycle(n)]);
-      else update(id, { done: true });
+      update(id, { done: true });
     },
-    [email, save, saveDone, update],
+    [email, saveDone, update],
   );
 
-  return { notes, brain, loaded, error, save, update, setArea, refresh, done, loadYear, toggleDone };
+  /** After ticking: put the note back in the braindump for another week. It stays on the done list. */
+  const reuse = useCallback(
+    (id: string) => {
+      const n = notesRef.current.find((x) => x.id === id);
+      if (n) save([recycle(n)]);
+    },
+    [save],
+  );
+  /** After ticking: take the note off the board. It stays on the done list. */
+  const clear = useCallback((id: string) => update(id, { deleted: true }), [update]);
+
+  return { notes, brain, loaded, error, save, update, setArea, refresh, done, loadYear, toggleDone, reuse, clear };
 }

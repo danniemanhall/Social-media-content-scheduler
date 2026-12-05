@@ -25,13 +25,15 @@ export function BraindumpScreen({ bd }: { bd: Braindump }) {
   const tick = (n: Note) => {
     bd.toggleDone(n.id);
     if (!n.done) {
-      setCheer(n.repeat ? `Nice! "${n.text}" is done, and it's back in the braindump for next time.` : `Nice! "${n.text}" is done.`);
+      setCheer(`Nice! "${n.text}" is on your done list.`);
       window.clearTimeout(cheerTimer.current);
       cheerTimer.current = window.setTimeout(() => setCheer(null), 3500);
     }
   };
   const doneThisYear = bd.done[today.slice(0, 4)] ?? [];
-  const repeatsDoneOn = (day: string) => doneThisYear.filter((e) => e.repeat && !e.undone && e.day === day);
+  /** Ticked-off tasks for a day whose note has since gone back to the braindump or been cleared: still shown, crossed out. */
+  const repeatsDoneOn = (day: string) =>
+    doneThisYear.filter((e) => !e.undone && e.day === day && !bd.notes.some((n) => n.id === e.noteId && n.done && !n.deleted && n.day === day));
   const remove = (n: Note) => {
     bd.update(n.id, { deleted: true });
     setUndo(n);
@@ -144,7 +146,7 @@ export function BraindumpScreen({ bd }: { bd: Braindump }) {
           {dropAt >= shown.length && <div className="bd-drop-line" />}
           {col !== "dump" &&
             repeatsDoneOn(col).map((e) => (
-              <div key={e.id} className={`bd-done-ghost a-${e.area}`} title="A weekly note you ticked off here. It's back in the braindump for next week.">
+              <div key={e.id} className={`bd-done-ghost a-${e.area}`} title="Done. This note has gone back to the braindump or been cleared, and it's on your done list.">
                 ✓ {e.text}
               </div>
             ))}
@@ -331,6 +333,13 @@ function Sticky({
           {note.text}
         </p>
       )}
+      {note.done && (
+        <div className="sticky-next">
+          <span>Done! What next?</span>
+          <button onClick={() => bd.reuse(note.id)} title="Back to the braindump pile, to plan again for another week">↩ Use again</button>
+          <button onClick={() => bd.clear(note.id)} title="Take it off the board. It stays on your done list.">Clear</button>
+        </div>
+      )}
       {carried && note.day && <div className="sticky-carried">Carried over from {dayName(note.day).slice(0, 3)} {shortDate(note.day)}</div>}
       <footer>
         <button className="sticky-area" onClick={() => setPicking((p) => !p)} title={note.areaBy === "brain" ? "Coloured by the brain. Click to change." : "Click to change"}>
@@ -338,15 +347,6 @@ function Sticky({
           {note.areaBy === "brain" && <span aria-hidden="true"> ✦</span>}
         </button>
         <span className="spacer" />
-        <button
-          className={`sticky-btn sticky-repeat-btn${note.repeat ? " on" : ""}`}
-          aria-pressed={!!note.repeat}
-          aria-label="Repeats every week"
-          title={note.repeat ? "Repeats every week: ticking it sends it back to the braindump. Click to stop repeating." : "Make this a weekly note: ticking it sends it back to the braindump for next time"}
-          onClick={() => bd.update(note.id, { repeat: !note.repeat })}
-        >
-          ↻{note.repeat && <span> weekly</span>}
-        </button>
         <select
           className="sticky-move"
           aria-label="Move to"
