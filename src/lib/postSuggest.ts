@@ -241,9 +241,44 @@ const CTAS: Record<Pillar, string[]> = {
   Community: ["Tag a friend who'd love this.", "Share your Roopip pieces with #roopip.", "Tell us in the comments."],
 };
 
-export function ctaOptions(slot: Pick<Slot, "pillar" | "cta" | "format">, ideaCta?: string): string[] {
+/** Calls to action that fit what a post is about, matched on words in the caption and the idea. */
+const CTA_RULES: { re: RegExp; ctas: (p: string) => string[] }[] = [
+  { re: /\b(gift|gifts|gifting|present|presents|mother'?s day|valentine|stocking)\b/i, ctas: () => ["Save this for your gift list.", "Send this to someone you'd love to gift."] },
+  { re: /\b(table|tablescape|dinner|lunch|brunch|breakfast|hosting|guests|setting|placemats?|runners?|coasters?|festive|christmas)\b/i, ctas: () => ["Save this for your next table setting.", "Shop the table via the link in our bio."] },
+  { re: /\b(dye|dyed|dyeing|sun-dyed|batch|sewing|stitch|stitching|making|process|workspace|workbench|milla|behind the scenes)\b/i, ctas: () => ["Follow along to see what we make next.", "Save this to remember how it's made."] },
+  { re: /\b(care|clean|wash|washing|look after|tips?|how to)\b/i, ctas: () => ["Save this, so it's there when you need it.", "Questions about care? Ask us below."] },
+  { re: /\b(plant|planter|pot|windowsill|garden)\b/i, ctas: () => ["Save this for your next plant refresh.", "Shop planters via the link in our bio."] },
+  { re: /\b(new|launch|collection|colourway|just in|introducing)\b/i, ctas: (p) => [`Shop the new ${p || "pieces"} via the link in our bio.`, "Follow along, more of this collection is coming."] },
+  { re: /\b(home|room|shelf|living|bedroom|entrance|morning|slow|calm)\b/i, ctas: () => ["Save this for styling inspiration.", "Shop the look via the link in our bio."] },
+  { re: /\b(stockist|shop|store|market|plett|sedgefield|knysna|visit)\b/i, ctas: () => ["Find us at our stockists, listed in our bio.", "Tag a friend you'd bring along."] },
+];
+
+/**
+ * Call-to-action options, best first: the idea's own, then ones that fit the chosen caption and what the post is
+ * about, then the pillar's defaults. If the caption already ends on a question, the call to action doesn't ask another.
+ */
+export function ctaOptions(
+  slot: Pick<Slot, "pillar" | "cta" | "format"> & Partial<Pick<Slot, "caption" | "prompt" | "title" | "product" | "ctaOptions">>,
+  ideaCta?: string,
+): string[] {
+  const caption = (slot.caption ?? "").trim();
+  const heading = slot.title && !isPlaceholderTitle(slot.title) ? slot.title : "";
+  const text = `${caption} ${slot.prompt ?? ""} ${heading} ${slot.product ?? ""}`;
+  const product = slot.product?.toLowerCase() ?? "";
+  const asks = /\?\s*$/.test(caption.replace(/[\s🤍🌿☀️]+$/u, ""));
+  const linked = /link in (our )?bio/i.test(caption);
   const story = slot.format === "story" ? ["Tap the link sticker to shop.", "Reply to this story and tell us."] : [];
-  return [...new Set([ideaCta ?? slot.cta, ...CTAS[slot.pillar], ...story].map((c) => c.trim()).filter(Boolean))];
+  const fitted = CTA_RULES.filter((r) => r.re.test(text)).flatMap((r) => r.ctas(product));
+  const productCtas = product ? [`Shop our ${product} via the link in our bio.`, `Tell us which colour you'd choose for your ${product.replace(/s$/, "")}.`] : [];
+  const options = [ideaCta ?? slot.cta, ...(slot.ctaOptions ?? []), ...story, ...fitted, ...productCtas, ...CTAS[slot.pillar]]
+    .map((c) => (c ?? "").trim())
+    .filter(Boolean)
+    // The caption already asks a question: answer it with a soft nudge rather than a second question.
+    .filter((c) => !(asks && c.endsWith("?")))
+    .filter((c) => !(linked && /link in (our )?bio/i.test(c)));
+  const out = [...new Set(options)];
+  if (asks) out.splice((ideaCta ?? slot.cta)?.trim() ? 1 : 0, 0, "Tell us in the comments.");
+  return [...new Set(out)].slice(0, 6);
 }
 
 /** Instagram allows at most 5 hashtags a post (since December 2025). */

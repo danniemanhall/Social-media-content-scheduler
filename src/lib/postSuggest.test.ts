@@ -71,6 +71,17 @@ describe("words", () => {
     expect(nextClaudeRun(new Date("2026-12-05T19:00:00Z"))).toBe("tomorrow at about 7:37");
   });
 
+  it("matches calls to action to the caption and idea, with no second question", () => {
+    const own = { ...openSlot("2026-12-08", "17:00", "reel", "r1"), pillar: "Lifestyle" as const, title: "Tuesday - 8 Dec Reel", prompt: "Show the new placemats on a summer table, ready for festive lunch", product: "Placemats" as const, cta: "" };
+    const ctas = ctaOptions({ ...own, caption: "The new placemats on a summer table.\n\nMade by hand, for slow, everyday moments." });
+    expect(ctas.slice(0, 3).some((c) => /table setting|gift/i.test(c))).toBe(true);
+    const asked = ctaOptions({ ...own, caption: "Our placemats, handmade in Knysna.\n\nWhich colour would you choose for your home?" });
+    expect(asked.some((c) => c.endsWith("?"))).toBe(false);
+    expect(asked).toContain("Tell us in the comments.");
+    const process = ctaOptions({ ...openSlot("2026-12-09", "10:00", "reel", "r2"), pillar: "Craftsmanship" as const, prompt: "Milla dyeing rope in the sun", cta: "", caption: "" });
+    expect(process[0]).toBe("Follow along to see what we make next.");
+  });
+
   it("suggests hashtags led by #roopip, with no repeats", () => {
     const tags = hashtagOptions(slot);
     expect(tags[0]).toBe("#roopip");

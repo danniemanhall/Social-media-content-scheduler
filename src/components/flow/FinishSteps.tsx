@@ -266,7 +266,7 @@ function Options({ options, value, onPick, name }: { options: string[]; value: s
 export function WordsStep({ slot, cal, save, next }: StepProps) {
   const idea = cal.ideas.find((i) => i.id === slot.ideaId);
   const captions = useMemo(() => captionOptions(slot, idea?.caption, cal.ideas), [slot.pillar, slot.title, slot.prompt, slot.product, idea?.caption, slot.captionOptions?.join(), cal.ideas.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ctas = useMemo(() => ctaOptions(slot, idea?.cta), [slot.pillar, slot.format, idea?.cta]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ctas = useMemo(() => ctaOptions(slot, idea?.cta), [slot.pillar, slot.format, slot.caption, slot.prompt, slot.product, idea?.cta, slot.ctaOptions?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const tags = useMemo(() => [...new Set([...slot.hashtags, ...hashtagOptions({ ...slot, hashtags: idea?.hashtags ?? slot.hashtags })])], [slot.ideaId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [extraTag, setExtraTag] = useState("");
   const full = [slot.caption, slot.cta, slot.hashtags.join(" ")].filter(Boolean).join("\n\n");
@@ -290,7 +290,7 @@ export function WordsStep({ slot, cal, save, next }: StepProps) {
       <div className={`counter ${full.length > CAPTION_LIMIT ? "over" : ""}`}>{full.length} / {CAPTION_LIMIT} with call to action and hashtags</div>
       {slot.askClaude ? (
         <p className="hint ask-note">
-          ✓ Asked. Claude will read your idea and write 3 captions in the Roopip voice, {nextClaudeRun()}. They'll appear at the top of this list.
+          ✓ Asked. Claude will read your idea and write 3 captions and matching calls to action in the Roopip voice, {nextClaudeRun()}. They'll appear at the top of this list.
           Pick one of these for now and keep going; you can swap it before the post goes out.
         </p>
       ) : (
@@ -300,7 +300,7 @@ export function WordsStep({ slot, cal, save, next }: StepProps) {
           onClick={() =>
             save({
               askClaude: true,
-              notes: `Write 3 caption options in our voice for this post (captionOptions), based on its idea: ${[slot.title, slot.prompt].filter(Boolean).join(". ")}`,
+              notes: `Write 3 caption options (captionOptions) and 3 matching calls to action (ctaOptions) in our voice for this post, based on its idea: ${[slot.title, slot.prompt].filter(Boolean).join(". ")}`,
             })
           }
         >
@@ -309,6 +309,7 @@ export function WordsStep({ slot, cal, save, next }: StepProps) {
       )}
 
       <h3 style={{ marginTop: 20 }}>Call to action</h3>
+      <p className="hint">{slot.caption.trim() ? "Matched to your caption and idea." : "Pick a caption first, and these will match it."}</p>
       <Options name="Call to action options" options={ctas} value={slot.cta} onPick={(cta) => save({ cta })} />
       <input type="text" value={slot.cta} onChange={(e) => save({ cta: e.target.value })} aria-label="Call to action" />
 

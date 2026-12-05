@@ -28,7 +28,8 @@ If none of the four has anything to do, stop and say "No requests."
      - Elegant and minimal: a quiet, concrete first line about what's in the post (a texture, a moment, a place in the home), then at most one or two short lines. Reels and stories stay short. No filler, no hype, no exclamation marks, no emoji unless it's one calm one.
      - Make the 3 genuinely different: one very short (one line), one that tells a little of the story behind it, one that ends on a soft, specific question or invitation.
      - Never use the heading as the caption when it only names a day or format, such as "Tuesday - 8 Dec Reel". If the idea is too thin to write from, write from the product, pillar and date, and say so in `claude.note`.
-     - Leave the call to action and hashtags to their own fields.
+     - If the note also asks for calls to action (`ctaOptions`), write 3 that each fit their caption and the idea, in the same order, and save them as `ctaOptions`. Soft and specific, one short sentence, never pushy: for a table setting "Save this for your next table setting.", for a process reel "Follow along to see what we make next." If a caption ends on a question, its call to action doesn't ask another one. Don't change `cta` itself.
+     - Leave hashtags to their own field.
    - **"Suggest 10 new <format> ideas about: …"** (from the Idea step, usually on an open slot with an empty `ideaId`): add 10 ideas of that format about the topic to the `extraIdeas` setting, following the idea rules in `monthly.md` step "Top up the idea bank". Don't fill the slot itself; say in `claude.note` that the new ideas are in the list.
    - **Can't do it:** for example, it needs a claim we can't make, or it needs media you can't see. Say so in `claude.note` and change nothing.
 5. Save the slot by the rules in `README.md`. Set `askClaude` to false, and fill `claude` with `at`, `note` and `previous`. Keep the person's `notes` as they are.
