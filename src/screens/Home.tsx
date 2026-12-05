@@ -2,12 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { addDays, dayName, shortDate, todayISO, weekStart } from "../lib/dates";
 import { FORMAT_LABEL, STATUS_LABEL } from "../lib/brand";
 import { KIND_LABEL, lastDay, occurrences, type BrandEvent } from "../lib/events";
-import { CARDS, cleanCards, dashboardKey, DEFAULT_CARDS, rhythmForWeek, type CardId, type Route } from "../lib/dashboard";
+import { CARDS, cleanCards, dashboardKey, DEFAULT_CARDS, rhythmForWeek, toSaved, type CardId, type Route } from "../lib/dashboard";
 import type { Calendar } from "../lib/useCalendar";
 import type { Store } from "../lib/store";
 import type { Slot } from "../lib/types";
+import type { Braindump } from "../lib/useBraindump";
+import { columnOf, planningDay, planningMonday } from "../lib/braindump";
+import { AREAS } from "../lib/areas";
 
 interface Props {
+  bd: Braindump;
   cal: Calendar;
   events: BrandEvent[];
   store: Store;
@@ -17,7 +21,7 @@ interface Props {
 }
 
 /** The landing page: one snapshot card per department, chosen and ordered by each person. */
-export function Home({ cal, events, store, email, go, onOpen }: Props) {
+export function Home({ bd, cal, events, store, email, go, onOpen }: Props) {
   const today = todayISO();
   const ws = weekStart(today);
   const we = addDays(ws, 6);
@@ -28,8 +32,8 @@ export function Home({ cal, events, store, email, go, onOpen }: Props) {
   useEffect(() => {
     let live = true;
     store
-      .getSetting<CardId[]>(key)
-      .then((v) => live && setCards(v ? cleanCards(v) : DEFAULT_CARDS))
+      .getSetting<unknown>(key)
+      .then((v) => live && setCards(cleanCards(v)))
       .catch(() => live && setCards(DEFAULT_CARDS));
     return () => {
       live = false;
@@ -42,7 +46,7 @@ export function Home({ cal, events, store, email, go, onOpen }: Props) {
 
   const save = (next: CardId[]) => {
     setCards(next);
-    void store.setSetting(key, next).catch(() => undefined);
+    void store.setSetting(key, toSaved(next)).catch(() => undefined);
   };
   const toggle = (id: CardId) => cards && save(cards.includes(id) ? cards.filter((c) => c !== id) : [...cards, id]);
   const move = (id: CardId, by: number) => {
@@ -65,6 +69,16 @@ export function Home({ cal, events, store, email, go, onOpen }: Props) {
   };
   const comingUp = useMemo(() => occurrences(events, today, addDays(today, 45)).filter((e) => lastDay(e) >= today).slice(0, 5), [events, today]);
   const rhythm = useMemo(() => rhythmForWeek(ws), [ws]);
+  const plan = useMemo(() => {
+    const day = planningDay(today);
+    const live = bd.notes.map((n) => ({ n, c: columnOf(n, planningMonday(today), today) })).filter((x) => x.c);
+    return {
+      day,
+      today: live.filter((x) => x.c!.col === day).map((x) => x.n).sort((a, b) => Number(!!a.done) - Number(!!b.done) || a.order - b.order),
+      dump: live.filter((x) => x.c!.col === "dump").length,
+      week: live.filter((x) => x.c!.col !== "dump" && !x.n.done).length,
+    };
+  }, [bd.notes, ws, today]);
 
   const hour = Number(new Intl.DateTimeFormat("en-ZA", { hour: "numeric", hour12: false, timeZone: "Africa/Johannesburg" }).format(new Date()));
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -122,13 +136,35 @@ export function Home({ cal, events, store, email, go, onOpen }: Props) {
             )}
           </Card>
         );
+      case "plan":
+        return (
+          <Card id={id} title={plan.day === today ? "Today's plan" : "Monday's plan"} action="Braindump" onAction={() => go({ dept: "planner", tab: "overview" })}>
+            {plan.today.length === 0 ? (
+              <p className="muted">Nothing planned yet. Drag notes onto {plan.day === today ? "today" : "Monday"} on the braindump board.</p>
+            ) : (
+              <ul className="snap-list">
+                {plan.today.map((n) => (
+                  <li key={n.id} className={n.done ? "past" : undefined}>
+                    <button className="plan-tick" aria-label={n.done ? "Mark not done" : "Mark done"} onClick={() => bd.update(n.id, { done: !n.done })}>
+                      {n.done ? "✓" : ""}
+                    </button>
+                    <span className="what" style={n.done ? { textDecoration: "line-through" } : undefined}>{n.text}</span>
+                    <span className={`area-chip tiny a-${n.area}`}>{AREAS.find((a) => a.id === n.area)?.short}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="muted small">{plan.week} still to do {plan.day === today ? "this" : "next"} week · {plan.dump} in the braindump</p>
+          </Card>
+        );
       case "rhythm":
         return (
-          <Card id={id} title="This week's rhythm" action="Planner" onAction={() => go({ dept: "planner", tab: "overview" })}>
+          <Card id={id} title="This week's rhythm" action="Braindump" onAction={() => go({ dept: "planner", tab: "overview" })}>
             <ul className="snap-list">
               {rhythm.map((r) => (
                 <li key={r.date + r.title} className={r.date < today ? "past" : r.date === today ? "today" : undefined}>
                   <span className="when">{dayName(r.date).slice(0, 3)} {shortDate(r.date)}</span>
+                  <span className={`area-dot a-${r.area}`} />
                   <span className="what"><b>{r.title}</b>{r.note && <span className="muted"> · {r.note}</span>}</span>
                 </li>
               ))}

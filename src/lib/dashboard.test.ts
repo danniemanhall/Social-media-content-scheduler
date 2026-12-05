@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanCards, dashboardKey, DEFAULT_CARDS, parseRoute, rhythmForWeek, routeHash } from "./dashboard";
+import { toSaved, cleanCards, dashboardKey, DEFAULT_CARDS, parseRoute, rhythmForWeek, routeHash } from "./dashboard";
 
 describe("routes", () => {
   it("opens the dashboard by default", () => {
@@ -18,9 +18,13 @@ describe("routes", () => {
 
 describe("cards", () => {
   it("drops unknown, coming-soon and repeated cards", () => {
-    expect(cleanCards(["rhythm", "sales-target", "x", "rhythm", "social-stats"])).toEqual(["rhythm", "social-stats"]);
+    expect(cleanCards(toSaved(["rhythm", "sales-target", "x", "rhythm", "social-stats"] as never))).toEqual(["rhythm", "social-stats"]);
     expect(cleanCards(null)).toEqual(DEFAULT_CARDS);
-    expect(cleanCards([])).toEqual([]);
+    expect(cleanCards(toSaved([]))).toEqual([]);
+  });
+  it("shows a card that's new since you last chose, once", () => {
+    expect(cleanCards(["rhythm"])).toEqual(["plan", "rhythm"]);
+    expect(cleanCards(toSaved(["rhythm"]))).toEqual(["rhythm"]);
   });
   it("makes a valid settings key per person", () => {
     expect(dashboardKey("Daniel@Example.co.za")).toBe("dashboard:daniel_example.co.za");

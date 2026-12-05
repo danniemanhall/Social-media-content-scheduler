@@ -1,0 +1,344 @@
+import { useMemo, useRef, useState } from "react";
+import { addDays, dayName, shortDate, todayISO, weekStart } from "../lib/dates";
+import { AREAS, areaLabel, guessArea, type AreaId } from "../lib/areas";
+import { columnOf, newNote, placeNote, planningMonday, weekDays, type Note } from "../lib/braindump";
+import { rhythmForWeek } from "../lib/dashboard";
+import type { Braindump } from "../lib/useBraindump";
+
+const DRAG_TYPE = "text/x-roopip-note";
+
+/** A Trello-style board: dump every thought as a sticky note, then drag notes onto Monday to Friday. */
+export function BraindumpScreen({ bd }: { bd: Braindump }) {
+  const today = todayISO();
+  const [monday, setMonday] = useState(() => planningMonday(today));
+  const days = weekDays(monday);
+  const [draft, setDraft] = useState("");
+  const [filter, setFilter] = useState<AreaId | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<{ col: string; index: number } | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [undo, setUndo] = useState<Note | null>(null);
+  const remove = (n: Note) => {
+    bd.update(n.id, { deleted: true });
+    setUndo(n);
+  };
+
+  const guess = draft.trim() ? guessArea(draft, bd.brain) : null;
+
+  const columns = useMemo(() => {
+    const cols: Record<string, { note: Note; carried?: boolean }[]> = { dump: [] };
+    for (const d of days) cols[d] = [];
+    for (const n of bd.notes) {
+      const c = columnOf(n, monday, today);
+      if (c) cols[c.col].push({ note: n, carried: c.carried });
+    }
+    for (const k of Object.keys(cols)) cols[k].sort((a, b) => Number(!!a.note.done) - Number(!!b.note.done) || a.note.order - b.note.order);
+    return cols;
+  }, [bd.notes, monday, today, days.join()]);
+
+  const rhythm = useMemo(() => rhythmForWeek(monday), [monday]);
+
+  const add = () => {
+    // One thought per line, so a whole list can be pasted in at once.
+    const lines = draft.split("\n").map((l) => l.replace(/^\s*[-•*\d.)]+\s*/, "").trim()).filter(Boolean);
+    if (!lines.length) return;
+    const base = Date.now();
+    bd.save(lines.map((l, i) => ({ ...newNote(l, guessArea(l, bd.brain).area), order: -(base + lines.length - i) })));
+    setDraft("");
+    inputRef.current?.focus();
+  };
+
+  const drop = (col: string, index: number) => {
+    if (dragId) bd.save(placeNote(bd.notes, dragId, col, index));
+    setDragId(null);
+    setOver(null);
+  };
+
+  const onColDragOver = (e: React.DragEvent, col: string) => {
+    if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    // Work out where among the notes the pointer is.
+    const cards = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[data-note]")].filter((el) => el.dataset.note !== dragId);
+    let index = cards.length;
+    for (let i = 0; i < cards.length; i++) {
+      const r = cards[i].getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) {
+        index = i;
+        break;
+      }
+    }
+    if (over?.col !== col || over.index !== index) setOver({ col, index });
+  };
+
+  const counts = useMemo(() => {
+    const c: Partial<Record<AreaId, number>> = {};
+    for (const k of Object.keys(columns)) for (const { note } of columns[k]) if (!note.done) c[note.area] = (c[note.area] ?? 0) + 1;
+    return c;
+  }, [columns]);
+
+  const renderCol = (col: string, title: React.ReactNode, sub?: React.ReactNode) => {
+    const items = columns[col] ?? [];
+    const shown = items.filter(({ note }) => !filter || note.area === filter);
+    const dropAt = over?.col === col ? over.index : -1;
+    return (
+      <section
+        className={`bd-col${col === "dump" ? " dump" : ""}${col === today ? " today" : ""}${over?.col === col ? " over" : ""}`}
+        onDragOver={(e) => onColDragOver(e, col)}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(null)}
+        onDrop={(e) => {
+          e.preventDefault();
+          drop(col, over?.col === col ? over.index : items.length);
+        }}
+      >
+        <header className="bd-col-head">
+          <div>{title}</div>
+          {sub}
+        </header>
+        {col !== "dump" &&
+          rhythm
+            .filter((r) => r.date === col)
+            .map((r) => (
+              <div key={r.title} className="bd-rhythm" style={{ "--tone": `var(--area-${r.area})` } as React.CSSProperties} title={r.note}>
+                ↻ {r.title}
+              </div>
+            ))}
+        <div className="bd-notes">
+          {shown.map(({ note, carried }, i) => (
+            <div key={note.id}>
+              {dropAt === i && <div className="bd-drop-line" />}
+              <Sticky
+                note={note}
+                carried={carried}
+                days={days}
+                dragging={dragId === note.id}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(DRAG_TYPE, note.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setDragId(note.id);
+                }}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setOver(null);
+                }}
+                bd={bd}
+                onDelete={remove}
+              />
+            </div>
+          ))}
+          {dropAt >= shown.length && <div className="bd-drop-line" />}
+          {shown.length === 0 && <div className="bd-empty">{col === "dump" ? "Nothing here. Dump a thought above." : "Drag notes here"}</div>}
+        </div>
+      </section>
+    );
+  };
+
+  return (
+    <div className="bd">
+      <div className="bd-capture">
+        <textarea
+          ref={inputRef}
+          rows={draft.includes("\n") ? 4 : 1}
+          placeholder="Dump a thought and press Enter (or paste a list)"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              add();
+            }
+          }}
+          onPaste={(e) => {
+            const t = e.clipboardData.getData("text");
+            if (t.includes("\n")) {
+              e.preventDefault();
+              setDraft((d) => (d ? `${d}\n${t}` : t).trim());
+            }
+          }}
+        />
+        {guess && !draft.includes("\n") && (
+          <span className={`bd-guess area-chip a-${guess.area}`} title="The brain's guess. You can change it on the note.">
+            {guess.sure ? "" : "maybe "}
+            {areaLabel(guess.area)}
+          </span>
+        )}
+        <button className="btn primary" onClick={add} disabled={!draft.trim()}>
+          Add
+        </button>
+      </div>
+
+      <div className="bd-toolbar">
+        <div className="bd-legend">
+          {AREAS.filter((a) => a.id !== "other" || counts.other).map((a) => (
+            <button
+              key={a.id}
+              className={`area-chip a-${a.id}${filter && filter !== a.id ? " dim" : ""}`}
+              aria-pressed={filter === a.id}
+              title={a.hint}
+              onClick={() => setFilter((f) => (f === a.id ? null : a.id))}
+            >
+              {a.short}
+              {counts[a.id] ? <b>{counts[a.id]}</b> : null}
+            </button>
+          ))}
+          {filter && (
+            <button className="linkish" onClick={() => setFilter(null)}>
+              Show all
+            </button>
+          )}
+        </div>
+        <span className="spacer" />
+        <div className="bd-week">
+          <button className="btn small" aria-label="Previous week" onClick={() => setMonday(addDays(monday, -7))}>‹</button>
+          <button className="btn small" onClick={() => setMonday(planningMonday(today))} disabled={monday === planningMonday(today)}>
+            {planningMonday(today) === weekStart(today) ? "This week" : "Next week"}
+          </button>
+          <button className="btn small" aria-label="Next week" onClick={() => setMonday(addDays(monday, 7))}>›</button>
+          <span className="bd-week-label">
+            {shortDate(monday)} to {shortDate(addDays(monday, 4))}
+          </span>
+        </div>
+      </div>
+
+      {undo && (
+        <div className="bd-undo">
+          Deleted "{undo.text.length > 40 ? `${undo.text.slice(0, 40)}…` : undo.text}".{" "}
+          <button className="linkish" onClick={() => { bd.update(undo.id, { deleted: false }); setUndo(null); }}>Undo</button>
+          <button className="linkish" onClick={() => setUndo(null)}>Dismiss</button>
+        </div>
+      )}
+      {bd.error && <div className="banner error">Couldn't save to the shared board: {bd.error}</div>}
+      {!bd.loaded ? (
+        <p className="muted">Loading…</p>
+      ) : (
+        <div className="bd-board">
+          {renderCol("dump", <h3>Braindump</h3>, <span className="muted">{(columns.dump ?? []).filter((x) => !x.note.done).length} to plan</span>)}
+          {days.map((d) =>
+            renderCol(
+              d,
+              <h3>{dayName(d)}</h3>,
+              <span className="muted">
+                {shortDate(d)}
+                {d === today && " · today"}
+              </span>,
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Sticky({
+  note,
+  carried,
+  days,
+  dragging,
+  onDragStart,
+  onDragEnd,
+  bd,
+  onDelete,
+}: {
+  onDelete: (n: Note) => void;
+  note: Note;
+  carried?: boolean;
+  days: string[];
+  dragging: boolean;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
+  bd: Braindump;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(note.text);
+  const [picking, setPicking] = useState(false);
+  const finish = () => {
+    setEditing(false);
+    const t = text.trim();
+    if (!t) setText(note.text);
+    else if (t !== note.text) {
+      // A reworded note gets a fresh guess, unless you'd picked its colour yourself.
+      const area = note.areaBy === "me" ? note.area : guessArea(t, bd.brain).area;
+      bd.update(note.id, { text: t, area });
+    }
+  };
+  const tilt = (parseInt(note.id.slice(-2), 16) % 5) - 2;
+  const col = note.day && days.includes(note.day) ? note.day : "dump";
+
+  return (
+    <article
+      data-note={note.id}
+      className={`sticky a-${note.area}${note.done ? " done" : ""}${dragging ? " dragging" : ""}`}
+      style={{ "--tilt": `${tilt * 0.6}deg` } as React.CSSProperties}
+      draggable={!editing}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+    >
+      {editing ? (
+        <textarea
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={finish}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              finish();
+            }
+            if (e.key === "Escape") {
+              setText(note.text);
+              setEditing(false);
+            }
+          }}
+        />
+      ) : (
+        <p className="sticky-text" onClick={() => setEditing(true)} title="Click to edit">
+          {note.text}
+        </p>
+      )}
+      {carried && note.day && <div className="sticky-carried">Carried over from {dayName(note.day).slice(0, 3)} {shortDate(note.day)}</div>}
+      <footer>
+        <button className="sticky-area" onClick={() => setPicking((p) => !p)} title={note.areaBy === "brain" ? "Coloured by the brain. Click to change." : "Click to change"}>
+          {AREAS.find((a) => a.id === note.area)?.short}
+          {note.areaBy === "brain" && <span aria-hidden="true"> ✦</span>}
+        </button>
+        <span className="spacer" />
+        <select
+          className="sticky-move"
+          aria-label="Move to"
+          value={col}
+          onChange={(e) => bd.save(placeNote(bd.notes, note.id, e.target.value, 999))}
+        >
+          <option value="dump">Braindump</option>
+          {days.map((d) => (
+            <option key={d} value={d}>
+              {dayName(d)}
+            </option>
+          ))}
+        </select>
+        <button className="sticky-btn" aria-label={note.done ? "Mark not done" : "Mark done"} title={note.done ? "Not done" : "Done"} onClick={() => bd.update(note.id, { done: !note.done })}>
+          {note.done ? "↺" : "✓"}
+        </button>
+        <button className="sticky-btn" aria-label="Delete note" title="Delete" onClick={() => onDelete(note)}>
+          ×
+        </button>
+      </footer>
+      {picking && (
+        <div className="sticky-picker">
+          {AREAS.map((a) => (
+            <button
+              key={a.id}
+              className={`area-chip a-${a.id}`}
+              aria-pressed={a.id === note.area}
+              onClick={() => {
+                bd.setArea(note.id, a.id);
+                setPicking(false);
+              }}
+            >
+              {a.short}
+            </button>
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}
