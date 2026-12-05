@@ -14,6 +14,8 @@ import { PostFlow } from "./components/flow/PostFlow";
 import { HandPostReminders } from "./components/HandPostReminders";
 import type { Slot } from "./lib/types";
 import { Home, ComingSoon } from "./screens/Home";
+import { BraindumpScreen } from "./screens/BraindumpScreen";
+import { useBraindump } from "./lib/useBraindump";
 import { DEPTS, parseRoute, routeHash, SOCIAL_TABS, type Route, type SocialTab } from "./lib/dashboard";
 
 export default function App() {
@@ -31,6 +33,7 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
   const cal = useCalendar(store);
   const lib = useMediaLibrary(store);
   const ev = useEvents(store);
+  const bd = useBraindump(store, email);
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
   const tab = route.tab;
   const setTab = (t: SocialTab) => setRoute({ dept: "social", tab: t });
@@ -74,7 +77,7 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
         </div>
         <nav>
           {DEPTS.map((d) => (
-            <button key={d.id} aria-current={route.dept === d.id ? "page" : undefined} onClick={() => go({ dept: d.id, tab: d.id === "social" ? tab : "overview" })}>
+            <button key={d.id} data-dept={d.id} style={{ "--tone": `var(--${d.tone})` } as React.CSSProperties} aria-current={route.dept === d.id ? "page" : undefined} onClick={() => go({ dept: d.id, tab: d.id === "social" ? tab : "overview" })}>
               <span className="ico" aria-hidden="true">{d.icon}</span>
               <span>{d.label}</span>
               {d.soon && <span className="soon-dot" title="Coming soon">soon</span>}
@@ -92,7 +95,7 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
       </aside>
       {menuOpen && <div className="sidenav-scrim" onClick={() => setMenuOpen(false)} />}
       <div className="app-main">
-        <header className="app-header">
+        <header className="app-header" style={{ "--tone": `var(--${dept.tone})` } as React.CSSProperties}>
           <button className="menu-btn" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>☰</button>
           <h2 className="dept-title">{dept.label}</h2>
           {route.dept === "social" && (
@@ -108,7 +111,8 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
         <main>
           {cal.error && <div className="banner error">{cal.error}</div>}
           <HandPostReminders slots={cal.slots} onOpen={open} />
-          {route.dept === "home" && <Home cal={cal} events={ev.visible} store={store} email={email} go={go} onOpen={open} />}
+          {route.dept === "planner" && <BraindumpScreen bd={bd} />}
+          {route.dept === "home" && <Home bd={bd} cal={cal} events={ev.visible} store={store} email={email} go={go} onOpen={open} />}
           {route.dept === "social" && (
             <>
               {tab === "overview" && <Overview cal={cal} events={ev.visible} onOpen={open} onYear={() => setTab("year")} />}
@@ -119,7 +123,7 @@ function Shell({ store, email }: { store: Store; email: string | null }) {
               {tab === "brand" && <BrandScreen ideas={cal.ideas} lib={lib} />}
             </>
           )}
-          {dept.soon && <ComingSoon label={dept.label} text={dept.soon} />}
+          {dept.soon && <ComingSoon tone={dept.tone} label={dept.label} text={dept.soon} />}
         </main>
       </div>
       {openSlot &&
