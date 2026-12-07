@@ -5,6 +5,8 @@ import { isArea, type AreaId } from "./areas";
 export interface Note {
   id: string;
   text: string;
+  /** Free-text details you add by opening the card, e.g. which products still need photos. */
+  details?: string;
   area: AreaId;
   /** "me" once someone picked the colour by hand, so the brain never overrides it. */
   areaBy: "brain" | "me";
@@ -30,7 +32,7 @@ export function newNote(text: string, area: AreaId, now = new Date().toISOString
 
 export function cleanNotes(raw: unknown): Note[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter((n): n is Note => !!n && typeof n.id === "string" && typeof n.text === "string").map((n) => ({ ...n, area: isArea(n.area) ? n.area : "other" }));
+  return raw.filter((n): n is Note => !!n && typeof n.id === "string" && typeof n.text === "string").map((n) => ({ ...n, area: isArea(n.area) ? n.area : "other", details: typeof n.details === "string" && n.details.trim() ? n.details : undefined }));
 }
 
 /** Two people editing at once: keep the newest version of each note. */
