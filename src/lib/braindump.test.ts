@@ -73,3 +73,13 @@ describe("done list", () => {
     expect(doneCsv(merged).split("\n")).toHaveLength(2);
   });
 });
+
+describe("note details", () => {
+  it("keeps details text and drops empty or broken ones", async () => {
+    const { cleanNotes } = await import("./braindump");
+    const [a, b, c] = cleanNotes([note("a", { details: "- Navy scrunchie\n- Olive tote" }), note("b", { details: "   " }), { ...note("c"), details: 5 }]);
+    expect(a.details).toBe("- Navy scrunchie\n- Olive tote");
+    expect(b.details).toBeUndefined();
+    expect(c.details).toBeUndefined();
+  });
+});

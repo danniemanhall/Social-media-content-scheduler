@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, dayName, shortDate, todayISO, weekStart } from "../lib/dates";
 import { AREAS, areaLabel, guessArea, type AreaId } from "../lib/areas";
 import { columnOf, newNote, placeNote, planningMonday, weekDays, type Note } from "../lib/braindump";
@@ -21,6 +21,8 @@ export function BraindumpScreen({ bd }: { bd: Braindump }) {
   const [undo, setUndo] = useState<Note | null>(null);
   const [view, setView] = useState<"board" | "done">("board");
   const [cheer, setCheer] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openNote = openId ? bd.notes.find((n) => n.id === openId && !n.deleted) : undefined;
   const cheerTimer = useRef<number>();
   const tick = (n: Note) => {
     bd.toggleDone(n.id);
@@ -140,6 +142,7 @@ export function BraindumpScreen({ bd }: { bd: Braindump }) {
                 bd={bd}
                 onDelete={remove}
                 onTick={tick}
+                onOpen={() => setOpenId(note.id)}
               />
             </div>
           ))}
@@ -261,7 +264,123 @@ export function BraindumpScreen({ bd }: { bd: Braindump }) {
       )}
       </>
       )}
+      {openNote && <NoteDetails key={openNote.id} note={openNote} bd={bd} days={days} onClose={() => setOpenId(null)} onDelete={(n) => { setOpenId(null); remove(n); }} />}
     </div>
+  );
+}
+
+/** Side panel for one note: rename it and jot down the details, e.g. which products still need photos. */
+function NoteDetails({ note, bd, days, onClose, onDelete }: { note: Note; bd: Braindump; days: string[]; onClose: () => void; onDelete: (n: Note) => void }) {
+  const [text, setText] = useState(note.text);
+  const [details, setDetails] = useState(note.details ?? "");
+  const latest = useRef({ text, details });
+  latest.current = { text, details };
+  const detailsRef = useRef<HTMLTextAreaElement>(null);
+
+  /** What changed since the panel opened. */
+  const changes = (): Partial<Note> => {
+    const t = latest.current.text.trim();
+    const d = latest.current.details.replace(/\s+$/, "");
+    const patch: Partial<Note> = {};
+    if (t && t !== note.text) {
+      patch.text = t;
+      // A reworded note gets a fresh guess, unless you'd picked its colour yourself.
+      if (note.areaBy !== "me") patch.area = guessArea(t, bd.brain).area;
+    }
+    if (d !== (note.details ?? "")) patch.details = d || undefined;
+    return patch;
+  };
+  /** Saves whatever changed. Runs on every close, so nothing typed is lost. */
+  const commit = () => {
+    const patch = changes();
+    if (Object.keys(patch).length) bd.update(note.id, patch);
+  };
+  const close = () => {
+    commit();
+    onClose();
+  };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  useEffect(() => {
+    const onKey = (k: KeyboardEvent) => k.key === "Escape" && closeRef.current();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    const el = detailsRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+
+  const col = note.day && days.includes(note.day) ? note.day : note.day ? "other" : "dump";
+
+  return (
+    <>
+      <div className="scrim" onClick={close} />
+      <aside className={`drawer bd-details a-${note.area}`} role="dialog" aria-modal="true" aria-label={note.text}>
+        <header>
+          <span className={`area-chip a-${note.area}`}>{areaLabel(note.area)}</span>
+          <span className="spacer" style={{ flex: 1 }} />
+          <button className="btn ghost" onClick={close} aria-label="Close">✕</button>
+        </header>
+        <div className="field">
+          <label htmlFor="bd-title">Note</label>
+          <textarea
+            id="bd-title"
+            className="bd-details-title"
+            rows={2}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                detailsRef.current?.focus();
+              }
+            }}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="bd-details">Details</label>
+          <textarea
+            id="bd-details"
+            ref={detailsRef}
+            className="bd-details-body"
+            rows={10}
+            value={details}
+            placeholder={"Anything that helps you get it done, e.g.\n- Navy scrunchie\n- Olive tote bag\n- New colour headbands"}
+            onChange={(e) => setDetails(e.target.value)}
+          />
+          <p className="muted small">Saves when you close this panel.</p>
+        </div>
+        <div className="field">
+          <label htmlFor="bd-day">Planned for</label>
+          <select
+            id="bd-day"
+            value={col}
+            onChange={(e) => {
+              // Move it, keeping anything typed so far.
+              const patch = changes();
+              bd.save(placeNote(bd.notes.map((n) => (n.id === note.id ? { ...n, ...patch } : n)), note.id, e.target.value, 999));
+            }}
+          >
+            <option value="dump">Braindump</option>
+            {col === "other" && note.day && <option value="other" disabled>{dayName(note.day)} {shortDate(note.day)}</option>}
+            {days.map((d) => (
+              <option key={d} value={d}>
+                {dayName(d)} {shortDate(d)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="actions bd-details-actions">
+          <button className="btn primary" onClick={close}>Done</button>
+          <span className="spacer" style={{ flex: 1 }} />
+          <button className="btn ghost" onClick={() => onDelete(note)}>Delete note</button>
+        </div>
+      </aside>
+    </>
   );
 }
 
@@ -275,7 +394,9 @@ function Sticky({
   bd,
   onDelete,
   onTick,
+  onOpen,
 }: {
+  onOpen: () => void;
   onDelete: (n: Note) => void;
   onTick: (n: Note) => void;
   note: Note;
@@ -286,19 +407,7 @@ function Sticky({
   onDragEnd: () => void;
   bd: Braindump;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(note.text);
   const [picking, setPicking] = useState(false);
-  const finish = () => {
-    setEditing(false);
-    const t = text.trim();
-    if (!t) setText(note.text);
-    else if (t !== note.text) {
-      // A reworded note gets a fresh guess, unless you'd picked its colour yourself.
-      const area = note.areaBy === "me" ? note.area : guessArea(t, bd.brain).area;
-      bd.update(note.id, { text: t, area });
-    }
-  };
   const tilt = (parseInt(note.id.slice(-2), 16) % 5) - 2;
   const col = note.day && days.includes(note.day) ? note.day : "dump";
 
@@ -307,32 +416,19 @@ function Sticky({
       data-note={note.id}
       className={`sticky a-${note.area}${note.done ? " done" : ""}${dragging ? " dragging" : ""}`}
       style={{ "--tilt": `${tilt * 0.6}deg` } as React.CSSProperties}
-      draggable={!editing}
+      draggable
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
     >
-      {editing ? (
-        <textarea
-          autoFocus
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={finish}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              finish();
-            }
-            if (e.key === "Escape") {
-              setText(note.text);
-              setEditing(false);
-            }
-          }}
-        />
-      ) : (
-        <p className="sticky-text" onClick={() => setEditing(true)} title="Click to edit">
-          {note.text}
-        </p>
-      )}
+      <button type="button" className="sticky-open" onClick={onOpen} title="Open to add details">
+        <span className="sticky-text">{note.text}</span>
+        {note.details && (
+          <span className="sticky-details">
+            <span aria-hidden="true">≡ </span>
+            {note.details}
+          </span>
+        )}
+      </button>
       {note.done && (
         <div className="sticky-next">
           <span>Done! What next?</span>

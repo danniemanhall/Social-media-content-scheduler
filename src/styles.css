@@ -828,3 +828,15 @@ a.btn { text-decoration: none; }
 .cover-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .cover-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 @media (max-width: 760px) { .cover-layout { grid-template-columns: 1fr; } .cover-preview { max-width: 260px; } }
+
+/* Braindump: open a note to add details */
+.sticky-open { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 0; margin: 0; color: inherit; font: inherit; cursor: pointer; }
+.sticky-open .sticky-text { display: block; cursor: pointer; }
+.sticky-open:focus-visible { outline: 2px solid var(--espresso); outline-offset: 3px; border-radius: 4px; }
+.sticky-details { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.35; color: var(--espresso); opacity: 0.8; margin: -2px 0 8px; padding-left: 8px; border-left: 2px solid color-mix(in srgb, var(--tone) 80%, var(--espresso)); }
+.sticky.done .sticky-details { text-decoration: line-through; }
+.drawer.bd-details { width: min(520px, 100vw); }
+.bd-details textarea { width: 100%; font: inherit; border: 1px solid var(--line, #d9cfc2); border-radius: 8px; padding: 8px 10px; resize: vertical; }
+.bd-details .bd-details-title { font-size: 17px; font-weight: 600; line-height: 1.35; }
+.bd-details .bd-details-body { font-size: 14.5px; line-height: 1.5; min-height: 200px; }
+.bd-details-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
